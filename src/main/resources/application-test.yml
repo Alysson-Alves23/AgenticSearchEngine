@@ -1,0 +1,5 @@
+capture:
+  worker-enabled: false
+logging:
+  level:
+    root: WARN
