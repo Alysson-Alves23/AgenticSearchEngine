@@ -4,7 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="analysis module" />
+    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="analysis module">
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -263,7 +265,7 @@
       <workItem from="1788683427994" duration="261000" />
       <workItem from="1788683706840" duration="8748000" />
       <workItem from="1788699722394" duration="2051000" />
-      <workItem from="1788701800086" duration="7492000" />
+      <workItem from="1788701800086" duration="8441000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -369,7 +371,15 @@
       <option name="project" value="LOCAL" />
       <updated>1788711862256</updated>
     </task>
-    <option name="localTasksCounter" value="14" />
+    <task id="LOCAL-00014" summary="analysis module">
+      <option name="closed" value="true" />
+      <created>1788714031154</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1788714031154</updated>
+    </task>
+    <option name="localTasksCounter" value="15" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

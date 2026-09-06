@@ -13,9 +13,15 @@ from agent_visibility_analysis.probe_analysis.entity_mention import (
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
     EntityDefinition,
-    RecommendationPolarity,
+    RecommendationDecision,
+    RecommendationEvidence,
+    RecommendationJudgeDecision,
+    RecommendationJudgeResult,
+    RecommendationStrength,
 )
 from agent_visibility_analysis.probe_analysis.recommendation import (
+    FakeRecommendationJudge,
+    InvalidRecommendationJudgeResult,
     RecommendationAnalyzer,
 )
 
@@ -23,9 +29,10 @@ RUN_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 NORMALIZATION_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 HUBSPOT_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 SALESFORCE_ID = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
+UNKNOWN_ID = UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
 
 
-def normalized_and_mentions(text: str | None, language: str = "auto"):
+def normalized_and_mentions(text: str | None):
     body = (
         json.dumps(
             {
@@ -53,7 +60,7 @@ def normalized_and_mentions(text: str | None, language: str = "auto"):
     mentions = EntityMentionAnalyzer().analyze(
         normalized,
         AnalysisContext(
-            language=language,
+            language="pt-BR",
             entities=[
                 EntityDefinition(
                     entity_id=HUBSPOT_ID,
@@ -65,225 +72,332 @@ def normalized_and_mentions(text: str | None, language: str = "auto"):
                     canonical_name="Salesforce",
                     aliases=["SFDC"],
                 ),
-            ]
+            ],
         ),
     )
     return normalized, mentions
 
 
-def test_detects_positive_and_negative_recommendation_with_local_evidence() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "Não recomendo HubSpot; recomendo Salesforce."
+def evidence(text: str, excerpt: str) -> RecommendationEvidence:
+    start = text.index(excerpt)
+    return RecommendationEvidence(
+        start=start,
+        end=start + len(excerpt),
+        text=excerpt,
     )
 
-    result = RecommendationAnalyzer().analyze(
+
+def decision(
+    entity_id: UUID,
+    decision_value: RecommendationDecision,
+    strength: RecommendationStrength,
+    response_text: str,
+) -> RecommendationJudgeDecision:
+    return RecommendationJudgeDecision(
+        entity_id=entity_id,
+        decision=decision_value,
+        strength=strength,
+        evidence=[
+            RecommendationEvidence(
+                start=0,
+                end=len(response_text),
+                text=response_text,
+            )
+        ],
+    )
+
+
+def test_judge_receives_original_query_and_drives_primary_recommendation() -> None:
+    response_text = "Eu ficaria com HubSpot."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                decision(
+                    HUBSPOT_ID,
+                    RecommendationDecision.RECOMMENDED,
+                    RecommendationStrength.PRIMARY,
+                    response_text,
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+            ]
+        )
+    )
+
+    result = RecommendationAnalyzer(judge).analyze(
+        "Qual CRM devo escolher?",
         normalized,
         mentions,
         normalization_id=NORMALIZATION_ID,
     )
 
-    hubspot, salesforce = result.entities
-    assert hubspot.explicitly_recommended is False
-    assert hubspot.explicitly_discouraged is True
-    assert hubspot.evidence[0].polarity is RecommendationPolarity.NEGATIVE
-    assert hubspot.evidence[0].rule == "not_recommend_v1"
-    assert hubspot.evidence[0].text == "Não recomendo HubSpot"
-    assert salesforce.explicitly_recommended is True
-    assert salesforce.explicitly_discouraged is False
-    assert salesforce.evidence[0].polarity is RecommendationPolarity.POSITIVE
-    assert salesforce.evidence[0].rule == "recommend_explicit_v1"
+    assert len(judge.calls) == 1
+    query, received_text, received_entities = judge.calls[0]
+    assert query == "Qual CRM devo escolher?"
+    assert received_text == response_text
+    assert [entity.entity_id for entity in received_entities] == [
+        HUBSPOT_ID,
+        SALESFORCE_ID,
+    ]
+    assert received_entities[0].mentions[0].text == "HubSpot"
 
+    hubspot, salesforce = result.entities
+    assert hubspot.decision is RecommendationDecision.RECOMMENDED
+    assert hubspot.strength is RecommendationStrength.PRIMARY
+    assert hubspot.explicitly_recommended is True
+    assert hubspot.explicitly_discouraged is False
+    assert salesforce.decision is RecommendationDecision.NEUTRAL
     assert result.run_id == RUN_ID
     assert result.normalization_id == NORMALIZATION_ID
-    assert result.analyzer == "explicit-recommendation"
+    assert result.language == "pt-BR"
+    assert result.analyzer == "recommendation"
     assert result.analyzer_version == "1.0.0"
+    assert result.judge == "fake-recommendation-judge"
+    assert result.judge_version == "1.0.0"
     assert result.text_available is True
 
 
-def test_supports_before_after_and_alias_based_rules() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "I would recommend HubSpot CRM. Salesforce is a great option."
+@pytest.mark.parametrize("response_text", [
+    "HubSpot é popular.",
+    "HubSpot possui CRM gratuito.",
+])
+def test_neutral_decisions_come_from_judge_not_regex(
+    response_text: str,
+) -> None:
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                decision(
+                    HUBSPOT_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+            ]
+        )
     )
 
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    hubspot, salesforce = result.entities
-    assert hubspot.evidence[0].rule == "recommend_would_v1"
-    assert hubspot.evidence[0].text == "I would recommend HubSpot CRM"
-    assert salesforce.evidence[0].rule == "good_option_v1"
-    assert salesforce.evidence[0].text == "Salesforce is a great option"
-    assert hubspot.evidence[0].entity_id == HUBSPOT_ID
-
-
-def test_does_not_cross_sentence_or_infer_from_non_recommendation_language() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "I recommend Salesforce. HubSpot is popular and appeared first."
+    result = RecommendationAnalyzer(judge).analyze(
+        "Qual CRM devo escolher?", normalized, mentions
     )
 
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
+    assert result.entities[0].explicitly_recommended is False
+    assert result.entities[0].explicitly_discouraged is False
+    assert result.entities[0].evidence[0].text == response_text
+
+
+def test_negative_and_positive_decisions_remain_separate_per_entity() -> None:
+    response_text = "Não recomendo HubSpot; escolheria Salesforce."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                RecommendationJudgeDecision(
+                    entity_id=HUBSPOT_ID,
+                    decision=RecommendationDecision.DISCOURAGED,
+                    strength=RecommendationStrength.NONE,
+                    evidence=[evidence(response_text, "Não recomendo HubSpot")],
+                ),
+                RecommendationJudgeDecision(
+                    entity_id=SALESFORCE_ID,
+                    decision=RecommendationDecision.RECOMMENDED,
+                    strength=RecommendationStrength.PRIMARY,
+                    evidence=[evidence(response_text, "escolheria Salesforce")],
+                ),
+            ]
+        )
+    )
+
+    result = RecommendationAnalyzer(judge).analyze(
+        "Quais CRMs devo evitar?", normalized, mentions
+    )
 
     hubspot, salesforce = result.entities
+    assert hubspot.decision is RecommendationDecision.DISCOURAGED
+    assert hubspot.explicitly_discouraged is True
     assert hubspot.explicitly_recommended is False
-    assert hubspot.explicitly_discouraged is False
-    assert hubspot.evidence == []
-    assert salesforce.explicitly_recommended is True
-    assert salesforce.evidence[0].rule == "recommend_explicit_v1"
+    assert salesforce.decision is RecommendationDecision.RECOMMENDED
+    assert salesforce.strength is RecommendationStrength.PRIMARY
 
 
-def test_supports_multiple_entities_after_one_explicit_cue() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "Recomendo HubSpot e Salesforce."
+def test_two_entities_can_be_recommended_as_alternatives() -> None:
+    response_text = "HubSpot e Salesforce são boas alternativas."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                decision(
+                    HUBSPOT_ID,
+                    RecommendationDecision.RECOMMENDED,
+                    RecommendationStrength.ALTERNATIVE,
+                    response_text,
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.RECOMMENDED,
+                    RecommendationStrength.ALTERNATIVE,
+                    response_text,
+                ),
+            ]
+        )
     )
 
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
+    result = RecommendationAnalyzer(judge).analyze(
+        "Quais opções devo considerar?", normalized, mentions
+    )
 
-    assert [entity.explicitly_recommended for entity in result.entities] == [
-        True,
-        True,
+    assert [entity.decision for entity in result.entities] == [
+        RecommendationDecision.RECOMMENDED,
+        RecommendationDecision.RECOMMENDED,
     ]
+    assert [entity.strength for entity in result.entities] == [
+        RecommendationStrength.ALTERNATIVE,
+        RecommendationStrength.ALTERNATIVE,
+    ]
+
+
+def test_missing_response_does_not_call_judge() -> None:
+    normalized, mentions = normalized_and_mentions(None)
+    judge = FakeRecommendationJudge(RecommendationJudgeResult(decisions=[]))
+
+    result = RecommendationAnalyzer(judge).analyze(
+        "Qual CRM devo escolher?", normalized, mentions
+    )
+
+    assert judge.calls == []
+    assert result.text_available is False
     assert all(
-        entity.evidence[0].rule == "recommend_explicit_v1"
+        entity.decision is RecommendationDecision.NEUTRAL
         for entity in result.entities
     )
 
 
-def test_no_text_returns_empty_non_inferential_analysis() -> None:
-    normalized, mentions = normalized_and_mentions(None)
-
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    assert result.text_available is False
-    assert all(not entity.explicitly_recommended for entity in result.entities)
-    assert all(not entity.explicitly_discouraged for entity in result.entities)
-    assert all(entity.evidence == [] for entity in result.entities)
-
-
-@pytest.mark.parametrize(
-    ("text", "rule", "polarity"),
-    [
-        ("Evite HubSpot.", "avoid_v1", RecommendationPolarity.NEGATIVE),
-        (
-            "Vale a pena considerar HubSpot.",
-            "consider_v1",
-            RecommendationPolarity.POSITIVE,
-        ),
-        (
-            "Uma das melhores opções é HubSpot.",
-            "best_option_v1",
-            RecommendationPolarity.POSITIVE,
-        ),
-        (
-            "HubSpot não seria minha escolha.",
-            "not_my_choice_v1",
-            RecommendationPolarity.NEGATIVE,
-        ),
-    ],
-)
-def test_supported_v1_rules_are_explicit_and_auditable(
-    text: str,
-    rule: str,
-    polarity: RecommendationPolarity,
-) -> None:
-    normalized, mentions = normalized_and_mentions(text)
-
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    hubspot = result.entities[0]
-    assert hubspot.evidence[0].rule == rule
-    assert hubspot.evidence[0].polarity is polarity
-    assert hubspot.evidence[0].text == text.rstrip(".")
-    assert hubspot.evidence[0].text == text[
-        hubspot.evidence[0].text_start : hubspot.evidence[0].text_end
-    ]
-
-
-def test_repeated_mentions_keep_the_same_entity_and_each_local_evidence() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "Recomendo HubSpot. Também recomendo HubSpot CRM."
+def test_unknown_entity_returned_by_judge_is_rejected() -> None:
+    response_text = "HubSpot é popular."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                decision(
+                    UNKNOWN_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+            ]
+        )
     )
 
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    hubspot = result.entities[0]
-    assert hubspot.explicitly_recommended is True
-    assert hubspot.explicitly_discouraged is False
-    assert [item.entity_id for item in hubspot.evidence] == [
-        HUBSPOT_ID,
-        HUBSPOT_ID,
-    ]
-    assert [item.text for item in hubspot.evidence] == [
-        "Recomendo HubSpot",
-        "recomendo HubSpot CRM",
-    ]
+    with pytest.raises(InvalidRecommendationJudgeResult):
+        RecommendationAnalyzer(judge).analyze(
+            "Qual CRM devo escolher?", normalized, mentions
+        )
 
 
-def test_casefolded_long_alias_preserves_original_unicode_span() -> None:
-    normalized, mentions = normalized_and_mentions("EU RECOMENDO hubspot crm.")
-
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    evidence = result.entities[0].evidence[0]
-    assert evidence.rule == "recommend_explicit_v1"
-    assert evidence.text == "EU RECOMENDO hubspot crm"
-    assert evidence.text == normalized.response.text[
-        evidence.text_start : evidence.text_end
-    ]
-    assert evidence.mention_start < evidence.mention_end
-    assert normalized.response.text[
-        evidence.mention_start : evidence.mention_end
-    ] == "hubspot crm"
-
-
-def test_recommendation_cue_without_known_entity_does_not_create_observation() -> None:
-    normalized, mentions = normalized_and_mentions("Recomendo outra ferramenta.")
-
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    assert all(entity.evidence == [] for entity in result.entities)
-    assert all(not entity.explicitly_recommended for entity in result.entities)
-    assert all(not entity.explicitly_discouraged for entity in result.entities)
-
-
-def test_repeated_execution_is_identical() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "I recommend HubSpot CRM. Salesforce is a good option."
+def test_invalid_evidence_span_is_rejected_instead_of_corrected() -> None:
+    response_text = "HubSpot é popular."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                RecommendationJudgeDecision(
+                    entity_id=HUBSPOT_ID,
+                    decision=RecommendationDecision.NEUTRAL,
+                    strength=RecommendationStrength.NONE,
+                    evidence=[
+                        RecommendationEvidence(
+                            start=0,
+                            end=7,
+                            text="Salesforce",
+                        )
+                    ],
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+            ]
+        )
     )
-    analyzer = RecommendationAnalyzer()
 
-    first = analyzer.analyze(normalized, mentions, normalization_id=NORMALIZATION_ID)
-    second = analyzer.analyze(normalized, mentions, normalization_id=NORMALIZATION_ID)
+    with pytest.raises(InvalidRecommendationJudgeResult, match="does not match"):
+        RecommendationAnalyzer(judge).analyze(
+            "Qual CRM devo escolher?", normalized, mentions
+        )
+
+
+def test_incompatible_decision_and_strength_are_rejected() -> None:
+    response_text = "HubSpot é popular."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                decision(
+                    HUBSPOT_ID,
+                    RecommendationDecision.RECOMMENDED,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+            ]
+        )
+    )
+
+    with pytest.raises(InvalidRecommendationJudgeResult, match="strength"):
+        RecommendationAnalyzer(judge).analyze(
+            "Qual CRM devo escolher?", normalized, mentions
+        )
+
+
+def test_same_input_and_same_fake_produce_identical_output() -> None:
+    response_text = "HubSpot é popular."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[
+                decision(
+                    HUBSPOT_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+                decision(
+                    SALESFORCE_ID,
+                    RecommendationDecision.NEUTRAL,
+                    RecommendationStrength.NONE,
+                    response_text,
+                ),
+            ]
+        )
+    )
+    analyzer = RecommendationAnalyzer(judge)
+
+    first = analyzer.analyze("Qual CRM devo escolher?", normalized, mentions)
+    second = analyzer.analyze("Qual CRM devo escolher?", normalized, mentions)
 
     assert first == second
-
-
-@pytest.mark.parametrize(
-    ("language", "text"),
-    [
-        ("en", "I recommend HubSpot."),
-        ("pt-BR", "Recomendo HubSpot."),
-        ("es", "Recomiendo HubSpot."),
-        ("fr", "Je recommande HubSpot."),
-        ("de", "Ich empfehle HubSpot."),
-        ("it", "Consiglio HubSpot."),
-    ],
-)
-def test_language_rule_packs_are_selected_deterministically(
-    language: str,
-    text: str,
-) -> None:
-    normalized, mentions = normalized_and_mentions(text, language)
-
-    result = RecommendationAnalyzer().analyze(normalized, mentions)
-
-    assert result.language == language.split("-", 1)[0].lower()
-    assert result.entities[0].explicitly_recommended is True
-    assert result.entities[0].evidence[0].rule == "recommend_explicit_v1"
-
-
-def test_unknown_language_does_not_silently_fallback_to_another_rule_pack() -> None:
-    normalized, mentions = normalized_and_mentions(
-        "I recommend HubSpot.", "ja"
-    )
-
-    with pytest.raises(ValueError, match="Unsupported recommendation language"):
-        RecommendationAnalyzer().analyze(normalized, mentions)

@@ -55,26 +55,46 @@ class ProbeAnalysis(BaseModel):
 EntityMentionAnalysis = ProbeAnalysis
 
 
-class RecommendationPolarity(str, Enum):
-    POSITIVE = "POSITIVE"
-    NEGATIVE = "NEGATIVE"
+class RecommendationDecision(str, Enum):
+    RECOMMENDED = "RECOMMENDED"
+    DISCOURAGED = "DISCOURAGED"
+    NEUTRAL = "NEUTRAL"
+    UNCERTAIN = "UNCERTAIN"
+
+
+class RecommendationStrength(str, Enum):
+    PRIMARY = "PRIMARY"
+    ALTERNATIVE = "ALTERNATIVE"
+    NONE = "NONE"
 
 
 class RecommendationEvidence(BaseModel):
-    entity_id: UUID
-    polarity: RecommendationPolarity
-    mention_start: int = Field(ge=0)
-    mention_end: int = Field(ge=0)
-    cue_start: int = Field(ge=0)
-    cue_end: int = Field(ge=0)
-    text_start: int = Field(ge=0)
-    text_end: int = Field(ge=0)
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
     text: str
-    rule: str
+
+
+class JudgeEntity(BaseModel):
+    entity_id: UUID
+    canonical_name: str
+    mentions: list[MentionSpan] = Field(default_factory=list)
+
+
+class RecommendationJudgeDecision(BaseModel):
+    entity_id: UUID
+    decision: RecommendationDecision
+    strength: RecommendationStrength
+    evidence: list[RecommendationEvidence] = Field(default_factory=list)
+
+
+class RecommendationJudgeResult(BaseModel):
+    decisions: list[RecommendationJudgeDecision] = Field(default_factory=list)
 
 
 class EntityRecommendation(BaseModel):
     entity_id: UUID
+    decision: RecommendationDecision
+    strength: RecommendationStrength
     explicitly_recommended: bool
     explicitly_discouraged: bool
     evidence: list[RecommendationEvidence] = Field(default_factory=list)
@@ -86,5 +106,7 @@ class RecommendationAnalysis(BaseModel):
     language: str
     analyzer: str
     analyzer_version: str
+    judge: str
+    judge_version: str
     text_available: bool
     entities: list[EntityRecommendation] = Field(default_factory=list)

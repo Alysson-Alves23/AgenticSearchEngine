@@ -6,7 +6,9 @@ from uuid import UUID
 from agent_visibility_analysis.normalization.model import NormalizedProbe
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
+    JudgeEntity,
     ProbeAnalysis,
+    RecommendationJudgeResult,
 )
 
 
@@ -23,3 +25,16 @@ class ProbeAnalyzer(Protocol):
     ) -> ProbeAnalysis:
         """Produce a deterministic semantic observation for one probe."""
 
+
+class RecommendationJudge(Protocol):
+    NAME: str
+    VERSION: str
+
+    def judge(
+        self,
+        *,
+        query: str,
+        response_text: str,
+        entities: list[JudgeEntity],
+    ) -> RecommendationJudgeResult:
+        """Classify explicit recommendation evidence for the supplied entities."""
