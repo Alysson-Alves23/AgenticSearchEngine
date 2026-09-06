@@ -189,7 +189,10 @@ def test_gemini_perception_localizes_literal_evidence() -> None:
         entities=[hubspot_entity(response_text)],
     )
 
-    assert judge.REPORTED_MODEL == "gemini-perception-model"
+    assert result.execution.provider == "gemini"
+    assert result.execution.requested_model == "gemini-test-model"
+    assert result.execution.reported_model == "gemini-perception-model"
+    assert result.execution.prompt_version == judge.PROMPT_VERSION
     assert [
         (item.text, item.polarity)
         for item in result.entities[0].perceptions
@@ -392,5 +395,5 @@ def test_gemini_real_perception_integration_is_opt_in() -> None:
     assert result.judge_version == "1.0.0"
     assert result.provider == "gemini"
     assert result.requested_model == model
-    assert result.reported_model == judge.REPORTED_MODEL
+    assert result.reported_model is not None
     assert result.prompt_version == judge.PROMPT_VERSION

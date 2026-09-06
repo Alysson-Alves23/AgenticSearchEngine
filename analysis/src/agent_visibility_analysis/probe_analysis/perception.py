@@ -14,6 +14,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     EntityMentionAnalysis,
     EntityPerception,
     JudgeEntity,
+    JudgeExecutionMetadata,
     PerceptionAnalysis,
     PerceptionEvidence,
     PerceptionJudgeResult,
@@ -37,7 +38,6 @@ class FakePerceptionJudge:
     VERSION = "1.0.0"
     PROVIDER = "fake"
     REQUESTED_MODEL = "fake-model"
-    REPORTED_MODEL = None
     PROMPT_VERSION = "fake-perception-prompt-1.0.0"
 
     def __init__(
@@ -83,6 +83,7 @@ class PerceptionAnalyzer:
             if normalized.response is not None and mentions.text_available
             else None
         )
+        execution: JudgeExecutionMetadata | None = None
         if text is None:
             entities = [
                 self._empty_entity(entity.entity_id)
@@ -98,7 +99,7 @@ class PerceptionAnalyzer:
                 for entity in mentions.entities
                 if entity.mentioned
             ]
-            perceptions = self._judge_perceptions(
+            perceptions, execution = self._judge_perceptions(
                 query,
                 text,
                 mentions.language,
@@ -123,7 +124,9 @@ class PerceptionAnalyzer:
             judge_version=self._judge.VERSION,
             provider=self._judge.PROVIDER,
             requested_model=self._judge.REQUESTED_MODEL,
-            reported_model=self._judge.REPORTED_MODEL,
+            reported_model=(
+                execution.reported_model if execution is not None else None
+            ),
             prompt_version=self._judge.PROMPT_VERSION,
             text_available=text is not None,
             entities=entities,
@@ -135,16 +138,19 @@ class PerceptionAnalyzer:
         response_text: str,
         language: str,
         entities: list[JudgeEntity],
-    ) -> dict[UUID, EntityPerception]:
+    ) -> tuple[dict[UUID, EntityPerception], JudgeExecutionMetadata | None]:
         if not entities:
-            return {}
+            return {}, None
         result = self._judge.judge(
             query=query,
             response_text=response_text,
             language=language,
             entities=entities,
         )
-        return self._validate_result(result, response_text, entities)
+        return (
+            self._validate_result(result, response_text, entities),
+            result.execution,
+        )
 
     @staticmethod
     def _empty_entity(entity_id: UUID) -> EntityPerception:

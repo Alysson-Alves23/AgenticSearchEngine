@@ -32,7 +32,6 @@ class RecommendationJudge(Protocol):
     VERSION: str
     PROVIDER: str
     REQUESTED_MODEL: str
-    REPORTED_MODEL: str | None
     PROMPT_VERSION: str
 
     def judge(
@@ -51,7 +50,6 @@ class PerceptionJudge(Protocol):
     VERSION: str
     PROVIDER: str
     REQUESTED_MODEL: str
-    REPORTED_MODEL: str | None
     PROMPT_VERSION: str
 
     def judge(

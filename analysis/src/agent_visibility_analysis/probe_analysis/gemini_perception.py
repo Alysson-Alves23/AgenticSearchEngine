@@ -21,6 +21,7 @@ from agent_visibility_analysis.probe_analysis.literal_evidence import (
 from agent_visibility_analysis.probe_analysis.model import (
     EntityPerception,
     JudgeEntity,
+    JudgeExecutionMetadata,
     PerceptionEvidence,
     PerceptionJudgeRawEntity,
     PerceptionJudgeResult,
@@ -104,7 +105,6 @@ class GeminiPerceptionJudge:
             transport=transport,
         )
         self.REQUESTED_MODEL = self._client.REQUESTED_MODEL
-        self.REPORTED_MODEL: str | None = None
 
     def judge(
         self,
@@ -120,13 +120,21 @@ class GeminiPerceptionJudge:
             language=language,
             entities=entities,
         )
-        generated_text = self._client.generate(
+        generation = self._client.generate(
             prompt=prompt,
             response_schema=self.RESPONSE_SCHEMA,
         )
-        self.REPORTED_MODEL = self._client.REPORTED_MODEL
-        structured = self._parse_structured_output(generated_text)
-        return self._localize_evidence(structured, response_text)
+        structured = self._parse_structured_output(generation.text)
+        localized_entities = self._localize_evidence(structured, response_text)
+        return PerceptionJudgeResult(
+            entities=localized_entities,
+            execution=JudgeExecutionMetadata(
+                provider=self.PROVIDER,
+                requested_model=self.REQUESTED_MODEL,
+                reported_model=generation.reported_model,
+                prompt_version=self.PROMPT_VERSION,
+            ),
+        )
 
     @classmethod
     def _build_prompt(
@@ -204,7 +212,7 @@ Input JSON:
     def _localize_evidence(
         structured: PerceptionJudgeStructuredOutput,
         response_text: str,
-    ) -> PerceptionJudgeResult:
+    ) -> list[EntityPerception]:
         result: list[EntityPerception] = []
         for raw_entity in structured.entities:
             perceptions = [
@@ -222,7 +230,7 @@ Input JSON:
                     perceptions=perceptions,
                 )
             )
-        return PerceptionJudgeResult(entities=result)
+        return result
 
     @staticmethod
     def _localize_perception(

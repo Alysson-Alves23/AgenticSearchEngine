@@ -14,6 +14,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     EntityMentionAnalysis,
     EntityRecommendation,
     JudgeEntity,
+    JudgeExecutionMetadata,
     RecommendationAnalysis,
     RecommendationDecision,
     RecommendationJudgeDecision,
@@ -39,7 +40,6 @@ class FakeRecommendationJudge:
     VERSION = "1.0.0"
     PROVIDER = "fake"
     REQUESTED_MODEL = "fake-model"
-    REPORTED_MODEL = None
     PROMPT_VERSION = "fake-prompt-1.0.0"
 
     def __init__(
@@ -85,6 +85,7 @@ class RecommendationAnalyzer:
             if normalized.response is not None and mentions.text_available
             else None
         )
+        execution: JudgeExecutionMetadata | None = None
         if text is None:
             entities = [
                 self._empty_entity(entity.entity_id)
@@ -100,7 +101,7 @@ class RecommendationAnalyzer:
                 for entity in mentions.entities
                 if entity.mentioned
             ]
-            decisions = self._judge_decisions(
+            decisions, execution = self._judge_decisions(
                 query,
                 text,
                 mentions.language,
@@ -125,7 +126,9 @@ class RecommendationAnalyzer:
             judge_version=self._judge.VERSION,
             provider=self._judge.PROVIDER,
             requested_model=self._judge.REQUESTED_MODEL,
-            reported_model=self._judge.REPORTED_MODEL,
+            reported_model=(
+                execution.reported_model if execution is not None else None
+            ),
             prompt_version=self._judge.PROMPT_VERSION,
             text_available=text is not None,
             entities=entities,
@@ -137,16 +140,19 @@ class RecommendationAnalyzer:
         response_text: str,
         language: str,
         entities: list[JudgeEntity],
-    ) -> dict[UUID, RecommendationJudgeDecision]:
+    ) -> tuple[dict[UUID, RecommendationJudgeDecision], JudgeExecutionMetadata | None]:
         if not entities:
-            return {}
+            return {}, None
         result = self._judge.judge(
             query=query,
             response_text=response_text,
             language=language,
             entities=entities,
         )
-        return self._validate_result(result, response_text, entities)
+        return (
+            self._validate_result(result, response_text, entities),
+            result.execution,
+        )
 
     @staticmethod
     def _empty_entity(entity_id: UUID) -> EntityRecommendation:

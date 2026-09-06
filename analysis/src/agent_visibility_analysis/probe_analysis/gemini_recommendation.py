@@ -20,6 +20,7 @@ from agent_visibility_analysis.probe_analysis.literal_evidence import (
 )
 from agent_visibility_analysis.probe_analysis.model import (
     JudgeEntity,
+    JudgeExecutionMetadata,
     RecommendationEvidence,
     RecommendationJudgeDecision,
     RecommendationJudgeResult,
@@ -101,7 +102,6 @@ class GeminiRecommendationJudge:
             transport=transport,
         )
         self.REQUESTED_MODEL = self._client.REQUESTED_MODEL
-        self.REPORTED_MODEL: str | None = None
 
     def judge(
         self,
@@ -117,13 +117,21 @@ class GeminiRecommendationJudge:
             language=language,
             entities=entities,
         )
-        generated_text = self._client.generate(
+        generation = self._client.generate(
             prompt=prompt,
             response_schema=self.RESPONSE_SCHEMA,
         )
-        self.REPORTED_MODEL = self._client.REPORTED_MODEL
-        structured = self._parse_structured_output(generated_text)
-        return self._localize_evidence(structured, response_text)
+        structured = self._parse_structured_output(generation.text)
+        decisions = self._localize_evidence(structured, response_text)
+        return RecommendationJudgeResult(
+            decisions=decisions,
+            execution=JudgeExecutionMetadata(
+                provider=self.PROVIDER,
+                requested_model=self.REQUESTED_MODEL,
+                reported_model=generation.reported_model,
+                prompt_version=self.PROMPT_VERSION,
+            ),
+        )
 
     @classmethod
     def _build_prompt(
@@ -204,7 +212,7 @@ Input JSON:
     def _localize_evidence(
         structured: RecommendationJudgeStructuredOutput,
         response_text: str,
-    ) -> RecommendationJudgeResult:
+    ) -> list[RecommendationJudgeDecision]:
         decisions: list[RecommendationJudgeDecision] = []
         for raw_decision in structured.decisions:
             evidence_text = raw_decision.evidence_text
@@ -238,4 +246,4 @@ Input JSON:
                 )
             )
 
-        return RecommendationJudgeResult(decisions=decisions)
+        return decisions

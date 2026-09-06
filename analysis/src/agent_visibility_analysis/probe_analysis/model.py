@@ -87,8 +87,16 @@ class RecommendationJudgeDecision(BaseModel):
     evidence: list[RecommendationEvidence] = Field(default_factory=list)
 
 
+class JudgeExecutionMetadata(BaseModel):
+    provider: str
+    requested_model: str
+    reported_model: str | None = None
+    prompt_version: str
+
+
 class RecommendationJudgeResult(BaseModel):
     decisions: list[RecommendationJudgeDecision] = Field(default_factory=list)
+    execution: JudgeExecutionMetadata
 
 
 class RecommendationJudgeRawDecision(BaseModel):
@@ -180,6 +188,7 @@ class PerceptionJudgeStructuredOutput(BaseModel):
 
 class PerceptionJudgeResult(BaseModel):
     entities: list[EntityPerception] = Field(default_factory=list)
+    execution: JudgeExecutionMetadata
 
 
 class PerceptionAnalysis(BaseModel):

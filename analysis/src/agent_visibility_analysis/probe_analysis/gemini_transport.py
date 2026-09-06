@@ -4,6 +4,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, ClassVar, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -37,6 +38,12 @@ class GeminiTimeoutError(GeminiError):
 
 class GeminiStructuredOutputError(GeminiError):
     """The provider response was not the expected structured result."""
+
+
+@dataclass(frozen=True)
+class GeminiGenerationResult:
+    text: str
+    reported_model: str | None
 
 
 class UrllibGeminiTransport:
@@ -131,7 +138,6 @@ class GeminiStructuredOutputClient:
 
         self._api_key = api_key
         self.REQUESTED_MODEL = model
-        self.REPORTED_MODEL: str | None = None
         self._endpoint = f"{endpoint.rstrip('/')}/{model}:generateContent"
         self._timeout_seconds = timeout_seconds
         self._transport = (
@@ -143,8 +149,7 @@ class GeminiStructuredOutputClient:
         *,
         prompt: str,
         response_schema: dict[str, Any],
-    ) -> str:
-        self.REPORTED_MODEL = None
+    ) -> GeminiGenerationResult:
         raw_body = self._transport.post(
             endpoint=self._endpoint,
             headers={
@@ -155,8 +160,10 @@ class GeminiStructuredOutputClient:
             timeout_seconds=self._timeout_seconds,
         )
         payload = self._decode_provider_response(raw_body)
-        self.REPORTED_MODEL = self._reported_model(payload)
-        return self._extract_generated_text(payload)
+        return GeminiGenerationResult(
+            text=self._extract_generated_text(payload),
+            reported_model=self._reported_model(payload),
+        )
 
     @classmethod
     def _request_body(

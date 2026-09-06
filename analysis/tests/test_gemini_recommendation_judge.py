@@ -252,7 +252,10 @@ def test_gemini_translates_literal_evidence_to_exact_python_span() -> None:
     evidence = result.decisions[0].evidence[0]
     assert response_text[evidence.start : evidence.end] == evidence.text
     assert evidence.text == "eu escolheria HubSpot"
-    assert judge.REPORTED_MODEL == "gemini-reported-model"
+    assert result.execution.provider == "gemini"
+    assert result.execution.requested_model == "gemini-test-model"
+    assert result.execution.reported_model == "gemini-reported-model"
+    assert result.execution.prompt_version == judge.PROMPT_VERSION
 
 
 @pytest.mark.parametrize(
@@ -565,7 +568,7 @@ def test_gemini_real_integration_is_opt_in() -> None:
                 "judge_version": judge.VERSION,
                 "provider": judge.PROVIDER,
                 "requested_model": judge.REQUESTED_MODEL,
-                "reported_model": judge.REPORTED_MODEL,
+                "reported_model": result.execution.reported_model,
                 "prompt_version": judge.PROMPT_VERSION,
             },
             ensure_ascii=False,
@@ -635,5 +638,5 @@ def test_gemini_real_analyzer_pipeline_is_opt_in() -> None:
     assert result.judge_version == "1.0.0"
     assert result.provider == "gemini"
     assert result.requested_model == model
-    assert result.reported_model == judge.REPORTED_MODEL
+    assert result.reported_model is not None
     assert result.prompt_version == judge.PROMPT_VERSION

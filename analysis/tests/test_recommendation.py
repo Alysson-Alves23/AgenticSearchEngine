@@ -13,6 +13,7 @@ from agent_visibility_analysis.probe_analysis.entity_mention import (
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
     EntityDefinition,
+    JudgeExecutionMetadata,
     RecommendationDecision,
     RecommendationEvidence,
     RecommendationJudgeDecision,
@@ -30,6 +31,20 @@ NORMALIZATION_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 HUBSPOT_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 SALESFORCE_ID = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
 UNKNOWN_ID = UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+
+
+def fake_judge_result(
+    *,
+    decisions: list[RecommendationJudgeDecision],
+) -> RecommendationJudgeResult:
+    return RecommendationJudgeResult(
+        decisions=decisions,
+        execution=JudgeExecutionMetadata(
+            provider="fake",
+            requested_model="fake-model",
+            prompt_version="fake-prompt-1.0.0",
+        ),
+    )
 
 
 def normalized_and_mentions(text: str | None):
@@ -111,7 +126,7 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     response_text = "Eu ficaria com HubSpot."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 decision(
                     HUBSPOT_ID,
@@ -168,7 +183,7 @@ def test_neutral_decisions_come_from_judge_not_regex(
 ) -> None:
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 decision(
                     HUBSPOT_ID,
@@ -193,7 +208,7 @@ def test_negative_and_positive_decisions_remain_separate_per_entity() -> None:
     response_text = "Não recomendo HubSpot; escolheria Salesforce."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 RecommendationJudgeDecision(
                     entity_id=HUBSPOT_ID,
@@ -227,7 +242,7 @@ def test_two_entities_can_be_recommended_as_alternatives() -> None:
     response_text = "HubSpot e Salesforce são boas alternativas."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 decision(
                     HUBSPOT_ID,
@@ -261,7 +276,7 @@ def test_two_entities_can_be_recommended_as_alternatives() -> None:
 
 def test_missing_response_does_not_call_judge() -> None:
     normalized, mentions = normalized_and_mentions(None)
-    judge = FakeRecommendationJudge(RecommendationJudgeResult(decisions=[]))
+    judge = FakeRecommendationJudge(fake_judge_result(decisions=[]))
 
     result = RecommendationAnalyzer(judge).analyze(
         "Qual CRM devo escolher?", normalized, mentions
@@ -269,6 +284,7 @@ def test_missing_response_does_not_call_judge() -> None:
 
     assert judge.calls == []
     assert result.text_available is False
+    assert result.reported_model is None
     assert all(
         entity.decision is RecommendationDecision.NEUTRAL
         for entity in result.entities
@@ -278,7 +294,7 @@ def test_missing_response_does_not_call_judge() -> None:
 def test_no_mentioned_entity_does_not_call_judge() -> None:
     response_text = "Outra ferramenta é popular."
     normalized, mentions = normalized_and_mentions(response_text)
-    judge = FakeRecommendationJudge(RecommendationJudgeResult(decisions=[]))
+    judge = FakeRecommendationJudge(fake_judge_result(decisions=[]))
 
     result = RecommendationAnalyzer(judge).analyze(
         "Qual CRM devo escolher?", normalized, mentions
@@ -286,6 +302,7 @@ def test_no_mentioned_entity_does_not_call_judge() -> None:
 
     assert judge.calls == []
     assert result.text_available is True
+    assert result.reported_model is None
     assert all(entity.decision is RecommendationDecision.NEUTRAL for entity in result.entities)
     assert all(entity.evidence == [] for entity in result.entities)
 
@@ -294,7 +311,7 @@ def test_unknown_entity_returned_by_judge_is_rejected() -> None:
     response_text = "HubSpot é popular."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 decision(
                     UNKNOWN_ID,
@@ -322,7 +339,7 @@ def test_invalid_evidence_span_is_rejected_instead_of_corrected() -> None:
     response_text = "HubSpot é popular."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 RecommendationJudgeDecision(
                     entity_id=HUBSPOT_ID,
@@ -350,7 +367,7 @@ def test_incompatible_decision_and_strength_are_rejected() -> None:
     response_text = "HubSpot é popular."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 decision(
                     HUBSPOT_ID,
@@ -372,7 +389,7 @@ def test_same_input_and_same_fake_produce_identical_output() -> None:
     response_text = "HubSpot é popular."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRecommendationJudge(
-        RecommendationJudgeResult(
+        fake_judge_result(
             decisions=[
                 decision(
                     HUBSPOT_ID,

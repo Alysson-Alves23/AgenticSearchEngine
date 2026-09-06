@@ -16,6 +16,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
     EntityDefinition,
     EntityPerception,
+    JudgeExecutionMetadata,
     PerceptionAnalysis,
     PerceptionEvidence,
     PerceptionJudgeResult,
@@ -32,6 +33,20 @@ NORMALIZATION_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 HUBSPOT_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 SALESFORCE_ID = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
 UNKNOWN_ID = UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+
+
+def fake_perception_result(
+    *,
+    entities: list[EntityPerception],
+) -> PerceptionJudgeResult:
+    return PerceptionJudgeResult(
+        entities=entities,
+        execution=JudgeExecutionMetadata(
+            provider="fake",
+            requested_model="fake-model",
+            prompt_version="fake-perception-prompt-1.0.0",
+        ),
+    )
 
 
 def normalized_and_mentions(text: str | None):
@@ -103,7 +118,7 @@ def test_positive_perception_preserves_literal_evidence() -> None:
     response_text = "HubSpot é fácil de usar."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[
                 perception(
                     response_text,
@@ -137,7 +152,7 @@ def test_negative_perception_preserves_literal_evidence() -> None:
     response_text = "HubSpot é caro para pequenas empresas."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[
                 perception(
                     response_text,
@@ -162,7 +177,7 @@ def test_one_entity_can_have_multiple_perceptions() -> None:
     response_text = "HubSpot é fácil de usar, mas caro."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[
                 EntityPerception(
                     entity_id=HUBSPOT_ID,
@@ -203,7 +218,7 @@ def test_neutral_mention_can_have_no_perceptions() -> None:
     response_text = "HubSpot aparece entre as opções avaliadas."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[EntityPerception(entity_id=HUBSPOT_ID)]
         )
     )
@@ -222,7 +237,7 @@ def test_recommendation_is_not_turned_into_perception() -> None:
     )
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[
                 perception(
                     response_text,
@@ -253,7 +268,7 @@ def test_only_mentioned_entities_are_sent_to_judge() -> None:
         _language: str,
         entities: list,
     ) -> PerceptionJudgeResult:
-        return PerceptionJudgeResult(
+        return fake_perception_result(
             entities=[
                 EntityPerception(entity_id=entity.entity_id)
                 for entity in entities
@@ -273,7 +288,7 @@ def test_only_mentioned_entities_are_sent_to_judge() -> None:
 
 def test_no_mentioned_entity_does_not_call_judge() -> None:
     normalized, mentions = normalized_and_mentions("Outra ferramenta é popular.")
-    judge = FakePerceptionJudge(PerceptionJudgeResult(entities=[]))
+    judge = FakePerceptionJudge(fake_perception_result(entities=[]))
 
     result = PerceptionAnalyzer(judge).analyze(
         "Descreva os CRMs.", normalized, mentions
@@ -281,12 +296,13 @@ def test_no_mentioned_entity_does_not_call_judge() -> None:
 
     assert judge.calls == []
     assert result.text_available is True
+    assert result.reported_model is None
     assert all(entity.perceptions == [] for entity in result.entities)
 
 
 def test_missing_response_does_not_call_judge() -> None:
     normalized, mentions = normalized_and_mentions(None)
-    judge = FakePerceptionJudge(PerceptionJudgeResult(entities=[]))
+    judge = FakePerceptionJudge(fake_perception_result(entities=[]))
 
     result = PerceptionAnalyzer(judge).analyze(
         "Descreva os CRMs.", normalized, mentions
@@ -294,17 +310,18 @@ def test_missing_response_does_not_call_judge() -> None:
 
     assert judge.calls == []
     assert result.text_available is False
+    assert result.reported_model is None
     assert all(entity.perceptions == [] for entity in result.entities)
 
 
 @pytest.mark.parametrize(
     "bad_result",
     [
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[EntityPerception(entity_id=UNKNOWN_ID)]
         ),
-        PerceptionJudgeResult(entities=[]),
-        PerceptionJudgeResult(
+        fake_perception_result(entities=[]),
+        fake_perception_result(
             entities=[
                 EntityPerception(entity_id=HUBSPOT_ID),
                 EntityPerception(entity_id=HUBSPOT_ID),
@@ -327,7 +344,7 @@ def test_invalid_evidence_span_is_rejected_instead_of_corrected() -> None:
     response_text = "HubSpot é fácil de usar."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[
                 EntityPerception(
                     entity_id=HUBSPOT_ID,
@@ -354,7 +371,7 @@ def test_same_input_and_same_fake_produce_identical_output() -> None:
     response_text = "HubSpot é fácil de usar."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakePerceptionJudge(
-        PerceptionJudgeResult(
+        fake_perception_result(
             entities=[
                 perception(
                     response_text,
