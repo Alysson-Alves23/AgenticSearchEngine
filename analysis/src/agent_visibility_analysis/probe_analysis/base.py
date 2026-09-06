@@ -9,6 +9,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     JudgeEntity,
     PerceptionJudgeResult,
     ProbeAnalysis,
+    RankingJudgeResult,
     RecommendationJudgeResult,
 )
 
@@ -61,3 +62,21 @@ class PerceptionJudge(Protocol):
         entities: list[JudgeEntity],
     ) -> PerceptionJudgeResult:
         """Extract literal perceptions for the supplied entities."""
+
+
+class RankingJudge(Protocol):
+    NAME: str
+    VERSION: str
+    PROVIDER: str
+    REQUESTED_MODEL: str
+    PROMPT_VERSION: str
+
+    def judge(
+        self,
+        *,
+        query: str,
+        response_text: str,
+        language: str,
+        entities: list[JudgeEntity],
+    ) -> RankingJudgeResult:
+        """Classify explicit relative positions for supplied entities."""

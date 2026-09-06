@@ -216,3 +216,51 @@ class PerceptionAnalysis(BaseModel):
     prompt_version: str
     text_available: bool
     entities: list[EntityPerception] = Field(default_factory=list)
+
+
+class RankingEvidence(BaseModel):
+    """Literal response span supporting an explicit ranking position."""
+
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    text: str
+
+
+class RankingJudgeDecision(BaseModel):
+    """One position observation returned by a ranking judge."""
+
+    entity_id: UUID
+    position: int | None = Field(default=None, gt=0)
+    evidence: list[RankingEvidence] = Field(default_factory=list)
+
+
+class RankingJudgeResult(BaseModel):
+    decisions: list[RankingJudgeDecision] = Field(default_factory=list)
+    execution: JudgeExecutionMetadata
+
+
+class EntityRanking(BaseModel):
+    entity_id: UUID
+    position: int | None = Field(default=None, gt=0)
+    explicitly_ranked: bool
+    evidence: list[RankingEvidence] = Field(default_factory=list)
+
+
+class RankingAnalysis(BaseModel):
+    ANALYSIS_TYPE: ClassVar[str] = "ranking"
+
+    run_id: UUID
+    normalization_id: UUID | None = None
+    schema_version: str
+    normalization_status: NormalizationStatus
+    language: str
+    analyzer: str
+    analyzer_version: str
+    judge: str
+    judge_version: str
+    provider: str
+    requested_model: str
+    reported_model: str | None = None
+    prompt_version: str
+    text_available: bool
+    entities: list[EntityRanking] = Field(default_factory=list)
