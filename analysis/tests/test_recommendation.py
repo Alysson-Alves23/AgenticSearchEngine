@@ -37,10 +37,12 @@ UNKNOWN_ID = UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
 def fake_judge_result(
     *,
     decisions: list[RecommendationJudgeDecision],
+    execution: JudgeExecutionMetadata | None = None,
 ) -> RecommendationJudgeResult:
     return RecommendationJudgeResult(
         decisions=decisions,
-        execution=JudgeExecutionMetadata(
+        execution=execution
+        or JudgeExecutionMetadata(
             provider="fake",
             requested_model="fake-model",
             prompt_version="fake-prompt-1.0.0",
@@ -175,6 +177,39 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     assert result.reported_model is None
     assert result.prompt_version == "fake-prompt-1.0.0"
     assert result.text_available is True
+
+
+def test_analysis_uses_all_metadata_from_the_judge_execution() -> None:
+    response_text = "Eu ficaria com HubSpot."
+    normalized, mentions = normalized_and_mentions(response_text)
+    execution = JudgeExecutionMetadata(
+        provider="gemini-router",
+        requested_model="gemini-dynamic-model",
+        reported_model="gemini-revision-2",
+        prompt_version="recommendation-prompt-2.0.0",
+    )
+    judge = FakeRecommendationJudge(
+        fake_judge_result(
+            decisions=[
+                decision(
+                    HUBSPOT_ID,
+                    RecommendationDecision.RECOMMENDED,
+                    RecommendationStrength.PRIMARY,
+                    response_text,
+                )
+            ],
+            execution=execution,
+        )
+    )
+
+    result = RecommendationAnalyzer(judge).analyze(
+        "Qual CRM devo escolher?", normalized, mentions
+    )
+
+    assert result.provider == execution.provider
+    assert result.requested_model == execution.requested_model
+    assert result.reported_model == execution.reported_model
+    assert result.prompt_version == execution.prompt_version
 
 
 @pytest.mark.parametrize("response_text", [

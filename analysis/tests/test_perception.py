@@ -39,10 +39,12 @@ UNKNOWN_ID = UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
 def fake_perception_result(
     *,
     entities: list[EntityPerception],
+    execution: JudgeExecutionMetadata | None = None,
 ) -> PerceptionJudgeResult:
     return PerceptionJudgeResult(
         entities=entities,
-        execution=JudgeExecutionMetadata(
+        execution=execution
+        or JudgeExecutionMetadata(
             provider="fake",
             requested_model="fake-model",
             prompt_version="fake-perception-prompt-1.0.0",
@@ -149,6 +151,39 @@ def test_positive_perception_preserves_literal_evidence() -> None:
     assert result.provider == "fake"
     assert result.requested_model == "fake-model"
     assert result.prompt_version == "fake-perception-prompt-1.0.0"
+
+
+def test_analysis_uses_all_metadata_from_the_judge_execution() -> None:
+    response_text = "HubSpot é fácil de usar."
+    normalized, mentions = normalized_and_mentions(response_text)
+    execution = JudgeExecutionMetadata(
+        provider="gemini-router",
+        requested_model="gemini-dynamic-model",
+        reported_model="gemini-revision-2",
+        prompt_version="perception-prompt-2.0.0",
+    )
+    judge = FakePerceptionJudge(
+        fake_perception_result(
+            entities=[
+                perception(
+                    response_text,
+                    HUBSPOT_ID,
+                    "fácil de usar",
+                    PerceptionPolarity.POSITIVE,
+                )
+            ],
+            execution=execution,
+        )
+    )
+
+    result = PerceptionAnalyzer(judge).analyze(
+        "Descreva os CRMs.", normalized, mentions
+    )
+
+    assert result.provider == execution.provider
+    assert result.requested_model == execution.requested_model
+    assert result.reported_model == execution.reported_model
+    assert result.prompt_version == execution.prompt_version
 
 
 def test_negative_perception_preserves_literal_evidence() -> None:

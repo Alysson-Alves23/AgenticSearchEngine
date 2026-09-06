@@ -31,10 +31,12 @@ def upgrade() -> None:
           requested_model text,
           reported_model text,
           prompt_version text,
-          execution_key text NOT NULL UNIQUE,
+          execution_key text NOT NULL,
           document jsonb NOT NULL,
           document_sha256 text NOT NULL,
-          created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+          created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+          CONSTRAINT probe_analyses_execution_key_unique
+            UNIQUE (execution_key)
         )
         """
     )

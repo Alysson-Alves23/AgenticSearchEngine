@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import ClassVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +41,8 @@ class EntityMention(BaseModel):
 
 class ProbeAnalysis(BaseModel):
     """Auditable, per-normalization semantic observations."""
+
+    ANALYSIS_TYPE: ClassVar[str] = "entity_mention"
 
     schema_version: str
     run_id: UUID
@@ -128,6 +131,8 @@ class EntityRecommendation(BaseModel):
 
 
 class RecommendationAnalysis(BaseModel):
+    ANALYSIS_TYPE: ClassVar[str] = "recommendation"
+
     run_id: UUID
     normalization_id: UUID | None = None
     schema_version: str
@@ -194,6 +199,8 @@ class PerceptionJudgeResult(BaseModel):
 
 
 class PerceptionAnalysis(BaseModel):
+    ANALYSIS_TYPE: ClassVar[str] = "perception"
+
     run_id: UUID
     normalization_id: UUID | None = None
     schema_version: str

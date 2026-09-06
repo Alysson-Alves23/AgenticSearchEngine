@@ -37,7 +37,6 @@ from agent_visibility_analysis.probe_analysis.recommendation import (
     RecommendationAnalyzer,
 )
 from agent_visibility_analysis.probe_analysis.repository import (
-    AnalysisConflictError,
     AnalysisDocument,
     ProbeAnalysisRepository,
 )
@@ -208,16 +207,35 @@ def test_new_analysis_versions_coexist_and_old_document_stays_intact(
     assert persisted_variant.document == variant.model_dump(mode="json")
 
 
-def test_reported_model_is_not_part_of_identity_but_content_conflict_is_visible() -> None:
+def test_reported_model_is_not_part_of_identity_and_results_can_coexist() -> None:
     repository = ProbeAnalysisRepository(connect_factory())
     original = recommendation_analysis()
-    repository.save("recommendation", original)
+    original_id = repository.save("recommendation", original)
     changed_reported_model = original.model_copy(
         update={"reported_model": "gemini-other-model"}
     )
 
-    with pytest.raises(AnalysisConflictError):
-        repository.save("recommendation", changed_reported_model)
+    changed_id = repository.save("recommendation", changed_reported_model)
+
+    assert changed_id != original_id
+    persisted_original = repository.find(original_id)
+    persisted_changed = repository.find(changed_id)
+    assert persisted_original is not None
+    assert persisted_changed is not None
+    assert persisted_original.document == original.model_dump(mode="json")
+    assert persisted_changed.document == changed_reported_model.model_dump(
+        mode="json"
+    )
+
+
+def test_repository_rejects_mismatched_analysis_type_without_database() -> None:
+    def unexpected_connection():
+        raise AssertionError("database should not be reached")
+
+    repository = ProbeAnalysisRepository(unexpected_connection)
+
+    with pytest.raises(ValueError, match="does not match"):
+        repository.save("perception", recommendation_analysis())
 
 
 def test_analysis_without_judge_call_is_persistable_with_null_reported_model() -> None:
@@ -275,7 +293,7 @@ def test_analysis_without_judge_call_is_persistable_with_null_reported_model() -
     assert persisted.document == analysis.model_dump(mode="json")
 
 
-def test_persistence_conflict_does_not_modify_capture() -> None:
+def test_analysis_persistence_does_not_modify_capture() -> None:
     connect = connect_factory()
     with connect() as connection, connection.cursor() as cursor:
         cursor.execute(
@@ -293,13 +311,12 @@ def test_persistence_conflict_does_not_modify_capture() -> None:
     run_id, before_sha256 = row
     repository = ProbeAnalysisRepository(connect)
     original = recommendation_analysis(run_id=run_id)
-    repository.save("capture-integrity-test", original)
+    original_id = repository.save("capture-integrity-test", original)
     conflicting = original.model_copy(
         update={"entities": []},
     )
 
-    with pytest.raises(AnalysisConflictError):
-        repository.save("capture-integrity-test", conflicting)
+    conflicting_id = repository.save("capture-integrity-test", conflicting)
 
     with connect() as connection, connection.cursor() as cursor:
         cursor.execute(
@@ -310,3 +327,4 @@ def test_persistence_conflict_does_not_modify_capture() -> None:
 
     assert row_after is not None
     assert row_after[0] == before_sha256
+    assert conflicting_id != original_id

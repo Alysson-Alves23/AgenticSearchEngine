@@ -22,10 +22,6 @@ AnalysisDocument: TypeAlias = (
 )
 
 
-class AnalysisConflictError(RuntimeError):
-    """Raised when one analysis execution maps to different document bytes."""
-
-
 @dataclass(frozen=True)
 class PersistedProbeAnalysis:
     id: UUID
@@ -62,6 +58,13 @@ class ProbeAnalysisRepository:
         normalized_analysis_type = analysis_type.strip()
         if not normalized_analysis_type:
             raise ValueError("analysis_type must not be empty")
+        expected_analysis_type = getattr(analysis, "ANALYSIS_TYPE", None)
+        if normalized_analysis_type != expected_analysis_type:
+            raise ValueError(
+                "analysis_type does not match the analysis document: "
+                f"expected {expected_analysis_type!r}, "
+                f"got {normalized_analysis_type!r}"
+            )
 
         document = analysis.model_dump(mode="json")
         document_bytes = orjson.dumps(
@@ -106,7 +109,7 @@ class ProbeAnalysisRepository:
                       %s, %s, %s, %s, %s, %s, %s, %s, %s,
                       %s, %s, %s, %s, %s, %s, %s, %s
                     )
-                    ON CONFLICT (execution_key)
+                    ON CONFLICT (execution_key, document_sha256)
                     DO NOTHING
                     RETURNING id
                     """,
@@ -139,18 +142,15 @@ class ProbeAnalysisRepository:
                     SELECT id, document_sha256
                     FROM analysis.probe_analyses
                     WHERE execution_key = %s
+                      AND document_sha256 = %s
                     """,
-                (execution_key,),
+                (execution_key, document_sha256),
             )
             existing = cursor.fetchone()
 
         if existing is None:
             raise RuntimeError(
                 "Analysis conflict disappeared before it could be read"
-            )
-        if existing[1] != document_sha256:
-            raise AnalysisConflictError(
-                "Existing analysis has different document_sha256"
             )
         return existing[0]
 

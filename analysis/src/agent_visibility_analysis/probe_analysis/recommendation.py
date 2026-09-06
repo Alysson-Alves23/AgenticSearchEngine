@@ -116,6 +116,12 @@ class RecommendationAnalyzer:
                 for entity in mentions.entities
             ]
 
+        provenance = execution or JudgeExecutionMetadata(
+            provider=self._judge.PROVIDER,
+            requested_model=self._judge.REQUESTED_MODEL,
+            reported_model=None,
+            prompt_version=self._judge.PROMPT_VERSION,
+        )
         return RecommendationAnalysis(
             run_id=normalized.run_id,
             normalization_id=normalization_id,
@@ -126,12 +132,10 @@ class RecommendationAnalyzer:
             analyzer_version=self.VERSION,
             judge=self._judge.NAME,
             judge_version=self._judge.VERSION,
-            provider=self._judge.PROVIDER,
-            requested_model=self._judge.REQUESTED_MODEL,
-            reported_model=(
-                execution.reported_model if execution is not None else None
-            ),
-            prompt_version=self._judge.PROMPT_VERSION,
+            provider=provenance.provider,
+            requested_model=provenance.requested_model,
+            reported_model=provenance.reported_model,
+            prompt_version=provenance.prompt_version,
             text_available=text is not None,
             entities=entities,
         )
