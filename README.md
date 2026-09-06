@@ -5,7 +5,7 @@ Captura local de probes com OpenAI ou Gemini e evidências auditáveis em Postgr
 ```text
 /
 ├── capture/       # Serviço Java 21 / Spring Boot, Maven e Dockerfile
-├── analysis/      # Base do pacote Python e Dockerfile; análise ainda não implementada
+├── analysis/      # Normalização Python, persistência versionada e Dockerfile
 ├── contracts/     # OpenAPI, coleções Postman e fixtures compartilhadas
 ├── infra/         # Docker Compose e scripts de execução
 └── docs/          # Operação, arquitetura e configuração dos providers
@@ -58,6 +58,14 @@ python -m venv analysis/.venv
 ```
 
 Para instalar usando `requirements.txt`, execute dentro de `analysis/` (`python -m pip install -r requirements.txt`), pois ele referencia o pacote local com `-e .`.
+
+Para aplicar apenas as migrations do schema `analysis`, configure `ANALYSIS_DATABASE_URL` e execute:
+
+```powershell
+& .\analysis\.venv\Scripts\alembic.exe -c analysis\alembic.ini upgrade head
+```
+
+O runtime Python lê as tabelas do Capture; as permissões mínimas estão em [analysis/sql/permissions.sql](analysis/sql/permissions.sql).
 
 ## Desligar
 

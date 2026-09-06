@@ -1,1 +1,1 @@
-"""Analysis Layer: estrutura reservada para os próximos casos de uso de análise."""
+"""Analysis Layer: normalização e persistência auditável de evidências."""

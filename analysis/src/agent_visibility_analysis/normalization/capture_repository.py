@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from uuid import UUID
+
+from agent_visibility_analysis.normalization.model import ProbeEvidence
+from psycopg import Connection
+
+
+class CaptureRunNotFoundError(LookupError):
+    """Raised when Capture has no run with the requested ID."""
+
+
+class CaptureEvidenceRepository:
+    """Read-only translation from Capture rows to ProbeEvidence."""
+
+    def __init__(self, connect: Callable[[], Connection]) -> None:
+        self._connect = connect
+
+    def get(self, run_id: UUID) -> ProbeEvidence:
+        with self._connect() as connection:
+            connection.execute("SET TRANSACTION READ ONLY")
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT
+                      r.id,
+                      j.provider_id,
+                      j.surface_id,
+                      j.model_id,
+                      r.record ->> 'reported_model' AS reported_model,
+                      r.response_artifact_id,
+                      a.sha256,
+                      a.body,
+                      r.outcome
+                    FROM public.probe_runs AS r
+                    JOIN public.probe_jobs AS j ON j.id = r.job_id
+                    LEFT JOIN public.probe_artifacts AS a
+                      ON a.id = r.response_artifact_id
+                     AND a.kind = 'RESPONSE'
+                    WHERE r.id = %s
+                    """,
+                    (run_id,),
+                )
+                row = cursor.fetchone()
+
+        if row is None:
+            raise CaptureRunNotFoundError(f"Capture run not found: {run_id}")
+
+        (
+            persisted_run_id,
+            provider,
+            surface,
+            requested_model,
+            reported_model,
+            response_artifact_id,
+            response_sha256,
+            response_body,
+            outcome,
+        ) = row
+        return ProbeEvidence(
+            run_id=persisted_run_id,
+            provider=provider,
+            surface=surface,
+            requested_model=requested_model,
+            reported_model=reported_model,
+            response_artifact_id=response_artifact_id,
+            response_sha256=response_sha256,
+            response_body=response_body,
+            outcome=outcome,
+        )
