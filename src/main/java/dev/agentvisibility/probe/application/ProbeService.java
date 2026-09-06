@@ -75,7 +75,7 @@ public class ProbeService {
         throw ApiException.invalid("targets", "Execution target is inactive");
       if (spec.protocol().webSearch() != SearchMode.OFF && !available.webSearchSupported())
         throw ApiException.invalid("protocol.webSearch", "Target does not support web search");
-      adapters.resolve(target);
+      adapters.resolve(target).validate(target, spec.protocol());
       String credential = settings.credential(target.credentialProfileId());
       if (credential == null || credential.isBlank())
         throw ApiException.invalid(

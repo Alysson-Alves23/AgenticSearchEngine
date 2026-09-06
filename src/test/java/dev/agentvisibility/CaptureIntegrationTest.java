@@ -26,6 +26,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
+import org.springframework.test.annotation.DirtiesContext;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
@@ -49,6 +50,9 @@ class CaptureIntegrationTest {
   private static final AtomicReference<Reply> REPLY = new AtomicReference<>();
   private static final AtomicReference<byte[]> REQUEST = new AtomicReference<>();
   private static final AtomicInteger CALLS = new AtomicInteger();
+  private static final AtomicReference<String> GOOGLE_KEY = new AtomicReference<>();
+  private static final AtomicReference<String> GOOGLE_AUTHORIZATION = new AtomicReference<>();
+  private static final AtomicReference<String> GOOGLE_PATH = new AtomicReference<>();
   private static final HttpServer STUB = startServer();
 
   private static HttpServer startServer() {
@@ -80,6 +84,20 @@ class CaptureIntegrationTest {
               exchange.close();
             }
           });
+      server.createContext("/v1beta/models/", exchange -> {
+        CALLS.incrementAndGet();
+        REQUEST.set(exchange.getRequestBody().readAllBytes());
+        GOOGLE_KEY.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+        GOOGLE_AUTHORIZATION.set(exchange.getRequestHeaders().getFirst("Authorization"));
+        GOOGLE_PATH.set(exchange.getRequestURI().toString());
+        Reply reply = REPLY.get();
+        byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.getResponseHeaders().set("x-goog-api-key", SECRET);
+        exchange.sendResponseHeaders(reply.status(), bytes.length);
+        exchange.getResponseBody().write(bytes);
+        exchange.close();
+      });
       server.start();
       return server;
     } catch (IOException e) {
@@ -96,6 +114,9 @@ class CaptureIntegrationTest {
         "capture.openai-endpoint",
         () -> "http://127.0.0.1:" + STUB.getAddress().getPort() + "/v1/responses");
     registry.add("capture.credentials.default", () -> SECRET);
+    registry.add("capture.credentials.gemini", () -> SECRET);
+    registry.add("capture.gemini-endpoint",
+        () -> "http://127.0.0.1:" + STUB.getAddress().getPort() + "/v1beta/models");
     registry.add("capture.timeout-seconds", () -> 1);
   }
 
@@ -103,14 +124,12 @@ class CaptureIntegrationTest {
   @Autowired ProbeService probes;
   @Autowired CatalogService catalog;
   @Autowired ExecutionTransactions transactions;
-  @Autowired ExecutionRepository executions;
   @Autowired ExecuteJob execute;
   @Autowired ProviderRegistry adapters;
   @Autowired CaptureQueries queries;
   @Autowired ArtifactSanitizer sanitizer;
   @Autowired Json json;
   @Autowired TestRestTemplate http;
-  @Autowired org.springframework.transaction.PlatformTransactionManager manager;
   UUID revision;
 
   @BeforeEach
@@ -168,7 +187,7 @@ class CaptureIntegrationTest {
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-        .isEqualTo(1);
+        .isEqualTo(2);
     assertThat(http.getForEntity("/actuator/health", String.class).getStatusCode())
         .isEqualTo(HttpStatus.OK);
     HttpHeaders headers = new HttpHeaders();
@@ -178,7 +197,7 @@ class CaptureIntegrationTest {
             "/api/v1/probes",
             HttpMethod.POST,
             new HttpEntity<>(spec(1, SearchMode.AUTO), headers),
-            Map.class);
+            String.class);
     assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
     ReservedJob job = claim();
     execute.execute(job);
@@ -268,9 +287,9 @@ class CaptureIntegrationTest {
     assertThatThrownBy(() -> probes.submit("invalid", invalid)).isInstanceOf(ApiException.class);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM probe_requests", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM probe_jobs", Integer.class)).isZero();
-    var response = http.postForEntity("/api/v1/probes", s, Map.class);
+    var response = http.postForEntity("/api/v1/probes", s, String.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(response.getBody()).containsKeys("errors", "detail", "status");
+    assertThat(response.getBody()).contains("\"errors\"", "\"detail\"", "\"status\"");
   }
 
   @Test
@@ -535,5 +554,100 @@ class CaptureIntegrationTest {
     assertThat(missingFlag.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(json.tree(missingFlag.getBody()).path("errors").get(0).path("field").asText())
         .isEqualTo("active");
+  }
+
+  ProbeSpecification geminiSpec(SearchMode mode, String model) {
+    catalog.save(new CatalogRepository.Model("gemini", "generate-content", model, true, true));
+    return new ProbeSpecification(revision,
+        List.of(new ExecutionTarget("gemini", "generate-content", model, "gemini")), 1,
+        new Protocol("gemini-test", "1.0", "Responda em português.", mode, 512),
+        new LocaleContext("pt-BR", "BR", "America/Sao_Paulo", null, null));
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(value = SearchMode.class, names = {"OFF", "AUTO"})
+  void geminiHttpFlowPreservesGroundingBytesAndUsesSeparateAuthentication(SearchMode mode) {
+    String response = """
+        { "responseId":"gemini-response", "modelVersion":"gemini-reported",
+          "candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[{"text":"Olá 🔎"}]},
+            "groundingMetadata":{"webSearchQueries":["pesquisa"],"groundingChunks":[{"web":{"uri":"https://example.org","title":"Fonte"}}]}}],
+          "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":8,"totalTokenCount":18}}
+        """;
+    REPLY.set(new Reply(200, response, 0, Map.of(), false));
+    var specification = geminiSpec(mode, "gemini-test");
+    HttpHeaders headers = new HttpHeaders();
+    headers.set("Idempotency-Key", "gemini-http");
+    var accepted = http.postForEntity("/api/v1/probes", new HttpEntity<>(specification, headers), String.class);
+    assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    UUID jobId = UUID.fromString(json.tree(accepted.getBody()).path("jobIds").get(0).asText());
+    execute.execute(claim());
+    assertThat(state(jobId)).isEqualTo("COMPLETED");
+    assertThat(GOOGLE_KEY.get()).isEqualTo(SECRET);
+    assertThat(GOOGLE_AUTHORIZATION.get()).isNull();
+    assertThat(GOOGLE_PATH.get()).isEqualTo("/v1beta/models/gemini-test:generateContent");
+    var request = json.tree(new String(REQUEST.get(), StandardCharsets.UTF_8));
+    assertThat(request.path("contents").size()).isEqualTo(1);
+    assertThat(request.path("contents").get(0).path("parts").get(0).path("text").asText())
+        .isEqualTo(probes.revision(revision).queryText());
+    assertThat(request.path("store").asBoolean(true)).isFalse();
+    assertThat(request.path("generationConfig").path("maxOutputTokens").asInt()).isEqualTo(512);
+    assertThat(request.path("systemInstruction").path("parts").get(0).path("text").asText()).isEqualTo("Responda em português.");
+    assertThat(request.has("cachedContent")).isFalse();
+    assertThat(request.has("tools")).isEqualTo(mode == SearchMode.AUTO);
+    if (mode == SearchMode.AUTO) assertThat(request.path("tools").get(0).has("google_search")).isTrue();
+    var runsResponse = http.getForEntity("/api/v1/runs?jobId=" + jobId, String.class);
+    assertThat(runsResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+    var run = json.tree(runsResponse.getBody()).get(0);
+    assertThat(run.path("record").path("provider_status").asText()).isEqualTo("STOP");
+    assertThat(run.path("record").path("reported_model").asText()).isEqualTo("gemini-reported");
+    assertThat(run.path("record").path("usage").path("totalTokenCount").asInt()).isEqualTo(18);
+    UUID artifact = UUID.fromString(run.path("response_artifact_id").asText());
+    byte[] stored = http.getForObject("/api/v1/artifacts/" + artifact + "/body", byte[].class);
+    assertThat(stored).isEqualTo(response.getBytes(StandardCharsets.UTF_8));
+    assertThat(queries.artifact(artifact).get("sha256")).isEqualTo(Json.sha256(stored));
+    assertThat(json.write(queries.artifact(artifact))).doesNotContain(SECRET, "x-goog-api-key");
+    assertThat(json.write(queries.artifacts(jobId, 50, 0))).doesNotContain(SECRET);
+    catalog.save(new CatalogRepository.Model("gemini", "generate-content", "gemini-test", false, false));
+    assertThat(queries.run(UUID.fromString(run.path("id").asText())).get("canonical_record"))
+        .isEqualTo(run.path("canonical_record").asText());
+  }
+
+  @Test
+  void geminiRequiredSearchAndUnsafeModelAreRejectedWithoutJobsOrNetwork() {
+    var required = geminiSpec(SearchMode.REQUIRED, "gemini-test");
+    assertThatThrownBy(() -> probes.submit("gemini-required", required))
+        .isInstanceOf(ApiException.class).hasMessageContaining("REQUIRED");
+    var unsafe = geminiSpec(SearchMode.OFF, "models/escape");
+    assertThatThrownBy(() -> probes.submit("gemini-unsafe", unsafe))
+        .isInstanceOf(ApiException.class).hasMessageContaining("without models/");
+    assertThat(queries.probes(50, 0)).isEmpty();
+    assertThat(queries.jobs(null, null, 50, 0)).isEmpty();
+    assertThat(CALLS.get()).isZero();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+      "200,MAX_TOKENS,PROVIDER_NOT_COMPLETED",
+      "200,SAFETY,PROVIDER_NOT_COMPLETED",
+      "200,INVALID,INVALID_PROVIDER_RESPONSE",
+      "403,ERROR,HTTP_ERROR"
+  })
+  void geminiUnsuccessfulResponsesPreserveEvidence(int status, String reason, String failure) {
+    String response = switch(reason) {
+      case "INVALID" -> "{broken";
+      case "ERROR" -> "{\"error\":{\"code\":403,\"status\":\"PERMISSION_DENIED\"}}";
+      default -> "{\"candidates\":[{\"finishReason\":\"" + reason + "\"}]}";
+    };
+    REPLY.set(new Reply(status, response, 0, Map.of(), false));
+    var job = probes.submit("gemini-error", geminiSpec(SearchMode.OFF, "gemini-test")).jobIds().getFirst();
+    execute.execute(claim());
+    assertThat(state(job)).isEqualTo("FAILED");
+    var run = onlyRun(job);
+    var record = json.tree(json.write(run.get("record")));
+    assertThat(record.path("failure_code").asText()).isEqualTo(failure);
+    assertThat(run.get("http_status")).isEqualTo(status);
+    UUID responseId = (UUID) run.get("response_artifact_id");
+    assertThat(queries.body(responseId).body()).isEqualTo(response.getBytes(StandardCharsets.UTF_8));
+    assertThat(CALLS.get()).isEqualTo(1);
   }
 }

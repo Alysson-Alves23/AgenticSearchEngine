@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Agent Visibility Engine Capture API
   version: 1.0.0
-  description: Local capture API. Requests use camelCase; database query projections use snake_case. All times are UTC ISO-8601. No paid calls in the test suite.
+  description: Local capture API with OpenAI Responses and Gemini generateContent adapters. Requests use camelCase; database query projections use snake_case. All times are UTC ISO-8601. No paid calls in the test suite.
 servers:
   - url: http://127.0.0.1:8085
 paths:
@@ -231,6 +231,8 @@ components:
         createdAt: {type: string, format: date-time}
     Target:
       type: object
+      description: 'Adapters: openai / responses-api (default credential profile) and gemini / generate-content (gemini credential profile). Gemini model IDs must omit models/; model selection is explicit. Credentials are configured only in the server environment.'
+      example: {provider: gemini, surface: generate-content, model: gemini-2.5-flash, credentialProfileId: gemini}
       required: [provider, surface, model, credentialProfileId]
       additionalProperties: false
       properties: {provider: {type: string}, surface: {type: string}, model: {type: string}, credentialProfileId: {type: string}}
@@ -242,10 +244,11 @@ components:
         id: {type: string, minLength: 1}
         version: {type: string, minLength: 1}
         instructions: {type: string, nullable: true, maxLength: 32000}
-        webSearch: {type: string, enum: ['OFF', AUTO, REQUIRED], default: AUTO}
+        webSearch: {type: string, enum: ['OFF', AUTO, REQUIRED], default: AUTO, description: 'Gemini supports OFF and AUTO; REQUIRED returns 400 before job creation. AUTO enables search but does not prove it occurred.'}
         maxOutputTokens: {type: integer, nullable: true, minimum: 16, maximum: 32768}
     Locale:
       type: object
+      description: 'Preserved in every snapshot. Gemini does not translate these fields to Google Search location parameters or hidden prompt instructions.'
       required: [language, country, timezone]
       additionalProperties: false
       properties:

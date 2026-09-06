@@ -41,5 +41,7 @@ capture:
   engine-version: '@project.version@'
   runtime-build: ${CAPTURE_RUNTIME_BUILD:local-0.1.0}
   openai-endpoint: https://api.openai.com/v1/responses
+  gemini-endpoint: https://generativelanguage.googleapis.com/v1beta/models
   credentials:
     default: ${OPENAI_API_KEY:}
+    gemini: ${GEMINI_API_KEY:}

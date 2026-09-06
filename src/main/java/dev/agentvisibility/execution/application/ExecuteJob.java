@@ -65,7 +65,7 @@ public class ExecuteJob {
     String failure = null;
     if (result.outcome() == TransportResult.Outcome.RESPONSE) {
       if (metadata == null || !metadata.valid()) failure = "INVALID_PROVIDER_RESPONSE";
-      else if (!"completed".equals(metadata.providerStatus())) failure = "PROVIDER_NOT_COMPLETED";
+      else if (!metadata.completed()) failure = "PROVIDER_NOT_COMPLETED";
     } else failure = result.outcome().name();
     var run = transactions.complete(job, result, safe, metadata, failure);
     if (run.isPresent()) {

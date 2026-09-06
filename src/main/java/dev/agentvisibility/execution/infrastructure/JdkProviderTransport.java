@@ -26,7 +26,10 @@ public class JdkProviderTransport implements ProviderTransport {
               .timeout(Duration.ofSeconds(timeoutSeconds))
               .POST(HttpRequest.BodyPublishers.ofByteArray(request.body()));
       request.headers().forEach(builder::header);
-      builder.header("Authorization", "Bearer " + credential);
+      switch (request.authentication()) {
+        case BEARER -> builder.header("Authorization", "Bearer " + credential);
+        case GOOGLE_API_KEY -> builder.header("x-goog-api-key", credential);
+      }
       var pending = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
       HttpResponse<byte[]> response;
       try {

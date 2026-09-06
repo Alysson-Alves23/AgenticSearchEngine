@@ -18,6 +18,7 @@ public record CaptureSettings(
     @NotBlank String engineVersion,
     @NotBlank String runtimeBuild,
     @NotNull URI openaiEndpoint,
+    @NotNull URI geminiEndpoint,
     Map<String, String> credentials) {
   public String credential(String profile) {
     return credentials == null ? null : credentials.get(profile);
@@ -28,13 +29,17 @@ public record CaptureSettings(
           "Provider endpoint must use HTTPS (or loopback HTTP for tests), without userinfo, query"
               + " or fragment")
   public boolean isEndpointSafe() {
-    if (openaiEndpoint == null || openaiEndpoint.getHost() == null) return false;
+    return isSafe(openaiEndpoint) && isSafe(geminiEndpoint);
+  }
+
+  private boolean isSafe(URI endpoint) {
+    if (endpoint == null || endpoint.getHost() == null) return false;
     boolean local =
-        java.util.Set.of("127.0.0.1", "localhost", "[::1]").contains(openaiEndpoint.getHost());
-    return ("https".equals(openaiEndpoint.getScheme())
-            || (local && "http".equals(openaiEndpoint.getScheme())))
-        && openaiEndpoint.getUserInfo() == null
-        && openaiEndpoint.getQuery() == null
-        && openaiEndpoint.getFragment() == null;
+        java.util.Set.of("127.0.0.1", "localhost", "[::1]").contains(endpoint.getHost());
+    return ("https".equals(endpoint.getScheme())
+            || (local && "http".equals(endpoint.getScheme())))
+        && endpoint.getUserInfo() == null
+        && endpoint.getQuery() == null
+        && endpoint.getFragment() == null;
   }
 }

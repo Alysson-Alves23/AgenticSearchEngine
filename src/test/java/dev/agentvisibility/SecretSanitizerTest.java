@@ -25,6 +25,7 @@ class SecretSanitizerTest {
               "test",
               "test",
               URI.create("https://api.openai.com/v1/responses"),
+              URI.create("https://generativelanguage.googleapis.com/v1beta/models"),
               Map.of("default", "token-test")));
 
   @Test

@@ -4,15 +4,35 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="">
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.gitignore" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/.gitignore" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/misc.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/modules.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/AgenticSearchEngine.iml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/Main.java" afterDir="false" />
+    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="initial commit">
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/compiler.xml" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/encodings.xml" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/jarRepositories.xml" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-collection.json" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-gemini-collection.json" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/GeminiGenerateContentAdapter.java" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/db/migration/V2__gemini_catalog.sql" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.env.example" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.env.example" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/misc.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/misc.xml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/modules.xml" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/README.md" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/README.md" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/smoke-live.ps1" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/smoke-live.ps1" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/Main.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/SecretSanitizer.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/SecretSanitizer.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecuteJob.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecuteJob.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionTransactions.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionTransactions.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdkProviderTransport.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdkProviderTransport.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeService.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeService.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderAdapter.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderAdapter.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/OpenAiResponsesAdapter.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/OpenAiResponsesAdapter.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiErrors.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiErrors.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/CaptureSettings.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/CaptureSettings.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application.yml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application.yml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/static/openapi.yaml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/static/openapi.yaml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/CaptureIntegrationTest.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/CaptureIntegrationTest.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/SecretSanitizerTest.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/SecretSanitizerTest.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/WorkerIntegrationTest.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/WorkerIntegrationTest.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -21,6 +41,29 @@
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="D:/AgenticSearchEngine/AgenticSearchEngine" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;Alysson-Alves23&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/Alysson-Alves23/AgenticSearchEngine.git&quot;,
+    &quot;accountId&quot;: &quot;b4c8f675-98b6-415f-a5f1-11aca2586e53&quot;
+  }
+}</component>
+  <component name="KubernetesApiPersistence">{}</component>
+  <component name="KubernetesApiProvider">{
+  &quot;isMigrated&quot;: true
+}</component>
+  <component name="MavenImportPreferences">
+    <option name="generalSettings">
+      <MavenGeneralSettings>
+        <option name="mavenHomeTypeForPersistence" value="WRAPPER" />
+      </MavenGeneralSettings>
+    </option>
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 4
@@ -32,14 +75,20 @@
   </component>
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
+    "Application.CaptureApplication.executor": "Run",
     "Application.Main.executor": "Run",
+    "Docker.AgenticSearchEngine: Compose Deployment.executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.git.unshallow": "true",
+    "Spring Boot.CaptureApplication.executor": "Run",
     "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
     "git-widget-placeholder": "master",
+    "ignore.virus.scanning.warn.message": "true",
     "junie.onboarding.icon.badge.shown": "true",
     "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "D:/AgenticSearchEngine/AgenticSearchEngine",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
@@ -50,10 +99,25 @@
     "vue.rearranger.settings.migration": "true"
   }
 }]]></component>
-  <component name="RunManager" selected="Docker.AgenticSearchEngine: Compose Deployment">
-    <configuration name="Main" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
-      <option name="MAIN_CLASS_NAME" value="Main" />
-      <module name="AgenticSearchEngine" />
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\AgenticSearchEngine\AgenticSearchEngine" />
+    </key>
+  </component>
+  <component name="RunManager" selected="Application.CaptureApplication">
+    <configuration name="CaptureApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="ALTERNATIVE_JRE_PATH" value="21" />
+      <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
+      <option name="MAIN_CLASS_NAME" value="dev.agentvisibility.CaptureApplication" />
+      <module name="capture" />
+      <option name="WORKING_DIRECTORY" value="D:/AgenticSearchEngine/AgenticSearchEngine" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="CaptureApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <module name="capture" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="dev.agentvisibility.CaptureApplication" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
@@ -67,13 +131,20 @@
       <method v="2" />
     </configuration>
     <configuration default="true" type="docker-deploy" factoryName="docker-compose.yml" temporary="true">
-      <deployment type="docker-compose.yml" />
+      <deployment type="docker-compose.yml">
+        <settings />
+      </deployment>
       <method v="2" />
     </configuration>
+    <list>
+      <item itemvalue="Application.CaptureApplication" />
+      <item itemvalue="Docker.AgenticSearchEngine: Compose Deployment" />
+      <item itemvalue="Spring Boot.CaptureApplication" />
+    </list>
     <recent_temporary>
       <list>
+        <item itemvalue="Application.CaptureApplication" />
         <item itemvalue="Docker.AgenticSearchEngine: Compose Deployment" />
-        <item itemvalue="Application.Main" />
       </list>
     </recent_temporary>
   </component>
@@ -93,11 +164,26 @@
       <option name="presentableId" value="Default" />
       <updated>1788655120726</updated>
       <workItem from="1788655122167" duration="697000" />
-      <workItem from="1788656920418" duration="6388000" />
+      <workItem from="1788656920418" duration="7925000" />
+      <workItem from="1788683427994" duration="261000" />
+      <workItem from="1788683706840" duration="5260000" />
     </task>
+    <task id="LOCAL-00001" summary="initial commit">
+      <option name="closed" value="true" />
+      <created>1788681906019</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1788681906019</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="initial commit" />
+    <option name="LAST_COMMIT_MESSAGE" value="initial commit" />
   </component>
 </project>

@@ -15,7 +15,7 @@ public class SecretSanitizer implements ArtifactSanitizer {
       Set.of("content-type", "x-request-id", "retry-after", "openai-processing-ms");
   private static final Pattern SENSITIVE_KEY =
       Pattern.compile(
-          "(?i)(authorization|proxy-authorization|cookie|set-cookie|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret)");
+          "(?i)(authorization|proxy-authorization|cookie|set-cookie|x-goog-api-key|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret)");
   private static final Pattern BEARER = Pattern.compile("(?i)Bearer\\s+[A-Za-z0-9._~+/-]+=*");
   private final Json json;
   private final CaptureSettings settings;
@@ -49,7 +49,7 @@ public class SecretSanitizer implements ArtifactSanitizer {
     boolean changed =
         !Arrays.equals(result, body) || headers.size() != safe.size() || !headers.equals(safe);
     return new Sanitized(
-        result, Map.copyOf(safe), changed, !Arrays.equals(result, body), "secrets/1.0");
+        result, Map.copyOf(safe), changed, !Arrays.equals(result, body), "secrets/1.1");
   }
 
   private String redactKnown(String text) {

@@ -80,7 +80,7 @@ public class ExecutionTransactions {
         result.outcome() == TransportResult.Outcome.RESPONSE
             && metadata != null
             && metadata.valid()
-            && "completed".equals(metadata.providerStatus());
+            && metadata.completed();
     var decision =
         completion.decide(
             result, success, owned.get().cancelRequested(), job.attemptNumber(), job.maxAttempts());

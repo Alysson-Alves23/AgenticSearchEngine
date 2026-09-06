@@ -49,7 +49,8 @@ public class OpenAiResponsesAdapter implements ProviderAdapter {
         settings.openaiEndpoint(),
         json.write(body).getBytes(StandardCharsets.UTF_8),
         Map.of("content-type", "application/json"),
-        "openai-responses/1.0");
+        "openai-responses/1.0",
+        Authentication.BEARER);
   }
 
   public ResponseMetadata inspect(byte[] body, Map<String, String> headers) {
@@ -67,9 +68,10 @@ public class OpenAiResponsesAdapter implements ProviderAdapter {
           node.path("status").asText(null),
           headers.get("x-request-id"),
           node.hasNonNull("usage") ? json.write(node.get("usage")) : null,
-          valid);
+          valid,
+          valid && "completed".equals(node.path("status").asText()));
     } catch (IllegalArgumentException e) {
-      return new ResponseMetadata(null, null, headers.get("x-request-id"), null, false);
+      return new ResponseMetadata(null, null, headers.get("x-request-id"), null, false, false);
     }
   }
 }
