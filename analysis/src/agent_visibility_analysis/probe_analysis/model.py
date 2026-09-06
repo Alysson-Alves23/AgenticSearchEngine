@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from agent_visibility_analysis.normalization.model import NormalizationStatus
 
@@ -91,6 +91,25 @@ class RecommendationJudgeResult(BaseModel):
     decisions: list[RecommendationJudgeDecision] = Field(default_factory=list)
 
 
+class RecommendationJudgeRawDecision(BaseModel):
+    """Provider response shape before literal evidence localization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entity_id: UUID
+    decision: RecommendationDecision
+    strength: RecommendationStrength
+    evidence_text: str
+
+
+class RecommendationJudgeStructuredOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decisions: list[RecommendationJudgeRawDecision] = Field(
+        default_factory=list
+    )
+
+
 class EntityRecommendation(BaseModel):
     entity_id: UUID
     decision: RecommendationDecision
@@ -108,5 +127,9 @@ class RecommendationAnalysis(BaseModel):
     analyzer_version: str
     judge: str
     judge_version: str
+    provider: str
+    requested_model: str
+    reported_model: str | None = None
+    prompt_version: str
     text_available: bool
     entities: list[EntityRecommendation] = Field(default_factory=list)

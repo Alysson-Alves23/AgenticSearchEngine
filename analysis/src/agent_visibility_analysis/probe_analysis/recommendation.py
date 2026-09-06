@@ -22,7 +22,7 @@ class InvalidRecommendationJudgeResult(ValueError):
 
 
 JudgeFactory = Callable[
-    [str, str, list[JudgeEntity]],
+    [str, str, str, list[JudgeEntity]],
     RecommendationJudgeResult,
 ]
 
@@ -32,25 +32,30 @@ class FakeRecommendationJudge:
 
     NAME = "fake-recommendation-judge"
     VERSION = "1.0.0"
+    PROVIDER = "fake"
+    REQUESTED_MODEL = "fake-model"
+    REPORTED_MODEL = None
+    PROMPT_VERSION = "fake-prompt-1.0.0"
 
     def __init__(
         self,
         result: RecommendationJudgeResult | JudgeFactory,
     ) -> None:
         self._result = result
-        self.calls: list[tuple[str, str, list[JudgeEntity]]] = []
+        self.calls: list[tuple[str, str, str, list[JudgeEntity]]] = []
 
     def judge(
         self,
         *,
         query: str,
         response_text: str,
+        language: str,
         entities: list[JudgeEntity],
     ) -> RecommendationJudgeResult:
-        self.calls.append((query, response_text, entities))
+        self.calls.append((query, response_text, language, entities))
         if isinstance(self._result, RecommendationJudgeResult):
             return self._result.model_copy(deep=True)
-        return self._result(query, response_text, entities)
+        return self._result(query, response_text, language, entities)
 
 
 class RecommendationAnalyzer:
@@ -93,6 +98,7 @@ class RecommendationAnalyzer:
             decisions = self._judge_decisions(
                 query,
                 text,
+                mentions.language,
                 judge_entities,
             )
             entities = [
@@ -112,6 +118,10 @@ class RecommendationAnalyzer:
             analyzer_version=self.VERSION,
             judge=self._judge.NAME,
             judge_version=self._judge.VERSION,
+            provider=self._judge.PROVIDER,
+            requested_model=self._judge.REQUESTED_MODEL,
+            reported_model=self._judge.REPORTED_MODEL,
+            prompt_version=self._judge.PROMPT_VERSION,
             text_available=text is not None,
             entities=entities,
         )
@@ -120,6 +130,7 @@ class RecommendationAnalyzer:
         self,
         query: str,
         response_text: str,
+        language: str,
         entities: list[JudgeEntity],
     ) -> dict[UUID, RecommendationJudgeDecision]:
         if not entities:
@@ -127,6 +138,7 @@ class RecommendationAnalyzer:
         result = self._judge.judge(
             query=query,
             response_text=response_text,
+            language=language,
             entities=entities,
         )
         return self._validate_result(result, response_text, entities)

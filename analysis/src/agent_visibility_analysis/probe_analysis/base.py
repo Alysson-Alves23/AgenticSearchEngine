@@ -29,12 +29,17 @@ class ProbeAnalyzer(Protocol):
 class RecommendationJudge(Protocol):
     NAME: str
     VERSION: str
+    PROVIDER: str
+    REQUESTED_MODEL: str
+    REPORTED_MODEL: str | None
+    PROMPT_VERSION: str
 
     def judge(
         self,
         *,
         query: str,
         response_text: str,
+        language: str,
         entities: list[JudgeEntity],
     ) -> RecommendationJudgeResult:
         """Classify explicit recommendation evidence for the supplied entities."""

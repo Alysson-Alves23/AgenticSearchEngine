@@ -131,9 +131,10 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     )
 
     assert len(judge.calls) == 1
-    query, received_text, received_entities = judge.calls[0]
+    query, received_text, received_language, received_entities = judge.calls[0]
     assert query == "Qual CRM devo escolher?"
     assert received_text == response_text
+    assert received_language == "pt-BR"
     assert [entity.entity_id for entity in received_entities] == [HUBSPOT_ID]
     assert received_entities[0].mentions[0].text == "HubSpot"
 
@@ -151,6 +152,10 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     assert result.analyzer_version == "1.0.0"
     assert result.judge == "fake-recommendation-judge"
     assert result.judge_version == "1.0.0"
+    assert result.provider == "fake"
+    assert result.requested_model == "fake-model"
+    assert result.reported_model is None
+    assert result.prompt_version == "fake-prompt-1.0.0"
     assert result.text_available is True
 
 
