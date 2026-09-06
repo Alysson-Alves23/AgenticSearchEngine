@@ -87,3 +87,23 @@ class NormalizationRepository:
                 "Existing normalization has different normalized_sha256"
             )
         return existing[0]
+
+    def exists(
+        self,
+        run_id: UUID,
+        normalizer: str,
+        normalizer_version: str,
+    ) -> bool:
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                    SELECT 1
+                    FROM analysis.probe_normalizations
+                    WHERE run_id = %s
+                      AND normalizer = %s
+                      AND normalizer_version = %s
+                    LIMIT 1
+                    """,
+                (run_id, normalizer, normalizer_version),
+            )
+            return cursor.fetchone() is not None

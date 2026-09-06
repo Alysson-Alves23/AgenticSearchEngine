@@ -46,3 +46,17 @@ class NormalizerRegistry:
             raise NormalizerNotFoundError(
                 f"No normalizer registered for {provider}/{surface}"
             ) from error
+
+    def registrations(self) -> tuple[tuple[str, str, str, str], ...]:
+        """Return stable provider/surface/normalizer/version registrations."""
+        return tuple(
+            sorted(
+                (
+                    provider,
+                    surface,
+                    normalizer.NAME,
+                    normalizer.VERSION,
+                )
+                for (provider, surface), normalizer in self._normalizers.items()
+            )
+        )

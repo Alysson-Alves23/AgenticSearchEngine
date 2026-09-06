@@ -5,6 +5,11 @@ import pytest
 from agent_visibility_analysis.normalization.capture_repository import (
     CaptureEvidenceRepository,
 )
+from agent_visibility_analysis.normalization.pending_repository import (
+    PendingRunRepository,
+)
+from agent_visibility_analysis.normalization.processor import PendingRunProcessor
+from agent_visibility_analysis.normalization.registry import NormalizerRegistry
 from agent_visibility_analysis.normalization.repository import (
     NormalizationRepository,
 )
@@ -106,3 +111,68 @@ def test_analysis_runtime_cannot_mutate_capture(statement: str) -> None:
         pytest.raises(psycopg.errors.InsufficientPrivilege),
     ):
         cursor.execute(statement)
+
+
+def test_postgres_pending_discovery_and_advisory_claim_are_concurrent_safe() -> None:
+    dsn = database_url()
+
+    def connect() -> psycopg.Connection:
+        return psycopg.connect(dsn)
+
+    repository = PendingRunRepository(connect)
+    page = repository.find_pending(
+        NormalizerRegistry().registrations(),
+        limit=1,
+    )
+    if not page.runs:
+        pytest.skip("Capture database has no pending run fixture")
+
+    run = page.runs[0]
+    with repository.claim(
+        run.run_id,
+        run.normalizer,
+        run.normalizer_version,
+    ) as first_claim, repository.claim(
+        run.run_id,
+        run.normalizer,
+        run.normalizer_version,
+    ) as second_claim:
+            assert first_claim is True
+            assert second_claim is False
+
+
+def test_postgres_processor_normalizes_one_pending_run() -> None:
+    dsn = database_url()
+
+    def connect() -> psycopg.Connection:
+        return psycopg.connect(dsn)
+
+    pending_repository = PendingRunRepository(connect)
+    normalization_repository = NormalizationRepository(connect)
+    capture_repository = CaptureEvidenceRepository(connect)
+    use_case = ProbeNormalizationUseCase(
+        capture_repository,
+        normalization_repository,
+    )
+    processor = PendingRunProcessor(
+        pending_repository,
+        normalization_repository,
+        use_case,
+    )
+    page = pending_repository.find_pending(
+        NormalizerRegistry().registrations(),
+        limit=1,
+    )
+    if not page.runs:
+        pytest.skip("Capture database has no pending run fixture")
+
+    run = page.runs[0]
+    result = processor.process_pending(limit=1)
+
+    assert result.processed == 1
+    assert result.failures == ()
+    assert normalization_repository.exists(
+        run.run_id,
+        run.normalizer,
+        run.normalizer_version,
+    )
