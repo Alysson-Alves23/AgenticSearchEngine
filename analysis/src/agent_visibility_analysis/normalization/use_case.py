@@ -22,6 +22,14 @@ class NormalizationWriter(Protocol):
         ...
 
 
+class NormalizationRunner(Protocol):
+    def normalize_run(self, run_id: UUID) -> NormalizedProbe:
+        ...
+
+    def registrations(self) -> tuple[tuple[str, str, str, str], ...]:
+        ...
+
+
 class ProbeNormalizationUseCase:
     def __init__(
         self,
@@ -32,6 +40,10 @@ class ProbeNormalizationUseCase:
         self._evidence_repository = evidence_repository
         self._normalization_repository = normalization_repository
         self._service = service or ProbeNormalizationService()
+
+    def registrations(self) -> tuple[tuple[str, str, str, str], ...]:
+        """Expose the exact registry used when normalizing a run."""
+        return self._service.registrations()
 
     def normalize_run(self, run_id: UUID) -> NormalizedProbe:
         evidence = self._evidence_repository.get(run_id)

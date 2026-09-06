@@ -2,6 +2,7 @@ import os
 
 import psycopg
 import pytest
+
 from agent_visibility_analysis.normalization.capture_repository import (
     CaptureEvidenceRepository,
 )
@@ -160,7 +161,7 @@ def test_postgres_processor_normalizes_one_pending_run() -> None:
         use_case,
     )
     page = pending_repository.find_pending(
-        NormalizerRegistry().registrations(),
+        use_case.registrations(),
         limit=1,
     )
     if not page.runs:

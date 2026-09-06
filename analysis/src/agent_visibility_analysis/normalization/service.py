@@ -24,6 +24,10 @@ class ProbeNormalizationService:
     def __init__(self, registry: NormalizerRegistry | None = None) -> None:
         self._registry = registry or NormalizerRegistry()
 
+    def registrations(self) -> tuple[tuple[str, str, str, str], ...]:
+        """Return the provider/version registrations used by this service."""
+        return self._registry.registrations()
+
     def normalize(self, evidence: ProbeEvidence) -> NormalizedProbe:
         try:
             normalizer = self._registry.resolve(

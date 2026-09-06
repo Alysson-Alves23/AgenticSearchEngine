@@ -8,12 +8,11 @@ from agent_visibility_analysis.normalization.pending_repository import (
     PendingRunCursor,
     PendingRunRepository,
 )
-from agent_visibility_analysis.normalization.registry import NormalizerRegistry
 from agent_visibility_analysis.normalization.repository import (
     NormalizationRepository,
 )
 from agent_visibility_analysis.normalization.use_case import (
-    ProbeNormalizationUseCase,
+    NormalizationRunner,
 )
 
 
@@ -37,8 +36,7 @@ class PendingRunProcessor:
         self,
         pending_repository: PendingRunRepository,
         normalization_repository: NormalizationRepository,
-        use_case: ProbeNormalizationUseCase,
-        registry: NormalizerRegistry | None = None,
+        use_case: NormalizationRunner,
         *,
         retry_attempts: int = 1,
         retry_delay_seconds: float = 0.0,
@@ -50,7 +48,6 @@ class PendingRunProcessor:
         self._pending_repository = pending_repository
         self._normalization_repository = normalization_repository
         self._use_case = use_case
-        self._registry = registry or NormalizerRegistry()
         self._retry_attempts = retry_attempts
         self._retry_delay_seconds = retry_delay_seconds
 
@@ -61,7 +58,7 @@ class PendingRunProcessor:
         after: PendingRunCursor | None = None,
     ) -> ProcessingBatchResult:
         page = self._pending_repository.find_pending(
-            self._registry.registrations(),
+            self._use_case.registrations(),
             limit=limit,
             after=after,
         )
