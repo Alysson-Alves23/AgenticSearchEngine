@@ -17,6 +17,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     EntityDefinition,
     EntityPerception,
     JudgeExecutionMetadata,
+    NormalizationStatus,
     PerceptionAnalysis,
     PerceptionEvidence,
     PerceptionJudgeResult,
@@ -142,6 +143,8 @@ def test_positive_perception_preserves_literal_evidence() -> None:
     assert result.entities[1].perceptions == []
     assert result.text_available is True
     assert result.normalization_id == NORMALIZATION_ID
+    assert result.schema_version == "1.0"
+    assert result.normalization_status is NormalizationStatus.NORMALIZED
     assert result.judge == "fake-perception-judge"
     assert result.provider == "fake"
     assert result.requested_model == "fake-model"

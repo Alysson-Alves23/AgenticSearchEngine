@@ -14,6 +14,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
     EntityDefinition,
     JudgeExecutionMetadata,
+    NormalizationStatus,
     RecommendationDecision,
     RecommendationEvidence,
     RecommendationJudgeDecision,
@@ -162,6 +163,8 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     assert salesforce.evidence == []
     assert result.run_id == RUN_ID
     assert result.normalization_id == NORMALIZATION_ID
+    assert result.schema_version == "1.0"
+    assert result.normalization_status is NormalizationStatus.NORMALIZED
     assert result.language == "pt-BR"
     assert result.analyzer == "recommendation"
     assert result.analyzer_version == "1.0.0"

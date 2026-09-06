@@ -119,6 +119,8 @@ class RecommendationAnalyzer:
         return RecommendationAnalysis(
             run_id=normalized.run_id,
             normalization_id=normalization_id,
+            schema_version=normalized.schema_version,
+            normalization_status=normalized.status,
             language=mentions.language,
             analyzer=self.NAME,
             analyzer_version=self.VERSION,

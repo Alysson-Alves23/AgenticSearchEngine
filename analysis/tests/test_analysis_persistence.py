@@ -1,0 +1,312 @@
+from __future__ import annotations
+
+import os
+from hashlib import sha256
+from uuid import UUID
+
+import orjson
+import psycopg
+import pytest
+
+from agent_visibility_analysis.normalization.model import (
+    NormalizationProvenance,
+    NormalizationStatus,
+    NormalizedProbe,
+    NormalizedSearch,
+    NormalizedTarget,
+)
+from agent_visibility_analysis.probe_analysis.entity_mention import (
+    EntityMentionAnalyzer,
+)
+from agent_visibility_analysis.probe_analysis.model import (
+    AnalysisContext,
+    EntityMention,
+    EntityPerception,
+    EntityRecommendation,
+    JudgeExecutionMetadata,
+    PerceptionAnalysis,
+    ProbeAnalysis,
+    RecommendationAnalysis,
+    RecommendationDecision,
+    RecommendationEvidence,
+    RecommendationJudgeResult,
+    RecommendationStrength,
+)
+from agent_visibility_analysis.probe_analysis.recommendation import (
+    FakeRecommendationJudge,
+    RecommendationAnalyzer,
+)
+from agent_visibility_analysis.probe_analysis.repository import (
+    AnalysisConflictError,
+    AnalysisDocument,
+    ProbeAnalysisRepository,
+)
+
+RUN_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+NORMALIZATION_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+HUBSPOT_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
+
+
+def database_url() -> str:
+    value = os.environ.get("ANALYSIS_TEST_DATABASE_URL")
+    if not value:
+        pytest.skip("ANALYSIS_TEST_DATABASE_URL is not configured")
+    return value
+
+
+def connect_factory():
+    dsn = database_url()
+
+    def connect() -> psycopg.Connection:
+        return psycopg.connect(dsn)
+
+    return connect
+
+
+def recommendation_analysis(
+    *,
+    run_id: UUID = RUN_ID,
+    analyzer_version: str = "1.0.0",
+    judge_version: str = "1.0.0",
+    provider: str = "gemini",
+    requested_model: str = "gemini-test-model",
+    prompt_version: str = "recommendation-prompt-1.0.0",
+    reported_model: str | None = "gemini-reported-model",
+) -> RecommendationAnalysis:
+    return RecommendationAnalysis(
+        run_id=run_id,
+        normalization_id=NORMALIZATION_ID,
+        schema_version="1.0",
+        normalization_status=NormalizationStatus.NORMALIZED,
+        language="pt-BR",
+        analyzer="recommendation",
+        analyzer_version=analyzer_version,
+        judge="recommendation-judge",
+        judge_version=judge_version,
+        provider=provider,
+        requested_model=requested_model,
+        reported_model=reported_model,
+        prompt_version=prompt_version,
+        text_available=True,
+        entities=[
+            EntityRecommendation(
+                entity_id=HUBSPOT_ID,
+                decision=RecommendationDecision.RECOMMENDED,
+                strength=RecommendationStrength.PRIMARY,
+                explicitly_recommended=True,
+                explicitly_discouraged=False,
+                evidence=[
+                    RecommendationEvidence(
+                        start=0,
+                        end=22,
+                        text="Eu escolheria HubSpot.",
+                    )
+                ],
+            )
+        ],
+    )
+
+
+def perception_analysis() -> PerceptionAnalysis:
+    return PerceptionAnalysis(
+        run_id=RUN_ID,
+        normalization_id=NORMALIZATION_ID,
+        schema_version="1.0",
+        normalization_status=NormalizationStatus.NORMALIZED,
+        language="pt-BR",
+        analyzer="perception",
+        analyzer_version="1.0.0",
+        judge="perception-judge",
+        judge_version="1.0.0",
+        provider="gemini",
+        requested_model="gemini-test-model",
+        reported_model="gemini-reported-model",
+        prompt_version="perception-prompt-1.0.0",
+        text_available=True,
+        entities=[
+            EntityPerception(
+                entity_id=HUBSPOT_ID,
+                perceptions=[],
+            )
+        ],
+    )
+
+
+def entity_mention_analysis() -> ProbeAnalysis:
+    return ProbeAnalysis(
+        schema_version="1.0",
+        run_id=RUN_ID,
+        normalization_id=NORMALIZATION_ID,
+        normalization_status=NormalizationStatus.NORMALIZED,
+        language="pt-BR",
+        text_available=True,
+        analyzer="entity-mention",
+        analyzer_version="1.0.0",
+        entities=[
+            EntityMention(
+                entity_id=HUBSPOT_ID,
+                canonical_name="HubSpot",
+                mentioned=True,
+                mentions=[],
+            )
+        ],
+    )
+
+
+def test_postgres_persists_generic_analysis_documents_and_is_idempotent() -> None:
+    repository = ProbeAnalysisRepository(connect_factory())
+    documents: list[tuple[str, AnalysisDocument]] = [
+        ("entity_mention", entity_mention_analysis()),
+        ("recommendation", recommendation_analysis()),
+        ("perception", perception_analysis()),
+    ]
+
+    for analysis_type, document in documents:
+        first_id = repository.save(analysis_type, document)
+        second_id = repository.save(analysis_type, document)
+        persisted = repository.find(first_id)
+
+        assert first_id == second_id
+        assert persisted is not None
+        assert persisted.analysis_type == analysis_type
+        assert persisted.document == document.model_dump(mode="json")
+        expected_hash = sha256(
+            orjson.dumps(
+                document.model_dump(mode="json"),
+                option=orjson.OPT_SORT_KEYS,
+            )
+        ).hexdigest()
+        assert persisted.document_sha256 == expected_hash
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("analyzer_version", "1.1.0"),
+        ("judge_version", "1.1.0"),
+        ("prompt_version", "recommendation-prompt-1.1.0"),
+        ("requested_model", "gemini-next-model"),
+    ],
+)
+def test_new_analysis_versions_coexist_and_old_document_stays_intact(
+    field: str,
+    value: str,
+) -> None:
+    repository = ProbeAnalysisRepository(connect_factory())
+    original = recommendation_analysis()
+    original_id = repository.save("recommendation", original)
+    variant = original.model_copy(update={field: value})
+
+    variant_id = repository.save("recommendation", variant)
+
+    assert variant_id != original_id
+    persisted_original = repository.find(original_id)
+    persisted_variant = repository.find(variant_id)
+    assert persisted_original is not None
+    assert persisted_variant is not None
+    assert persisted_original.document == original.model_dump(mode="json")
+    assert persisted_variant.document == variant.model_dump(mode="json")
+
+
+def test_reported_model_is_not_part_of_identity_but_content_conflict_is_visible() -> None:
+    repository = ProbeAnalysisRepository(connect_factory())
+    original = recommendation_analysis()
+    repository.save("recommendation", original)
+    changed_reported_model = original.model_copy(
+        update={"reported_model": "gemini-other-model"}
+    )
+
+    with pytest.raises(AnalysisConflictError):
+        repository.save("recommendation", changed_reported_model)
+
+
+def test_analysis_without_judge_call_is_persistable_with_null_reported_model() -> None:
+    repository = ProbeAnalysisRepository(connect_factory())
+    normalized = NormalizedProbe(
+        schema_version="1.0",
+        run_id=RUN_ID,
+        status=NormalizationStatus.NO_RESPONSE,
+        target=NormalizedTarget(
+            provider="gemini",
+            surface="generate-content",
+            requested_model="gemini-test-model",
+        ),
+        response=None,
+        citations=[],
+        citation_supports=[],
+        search=NormalizedSearch(observed=False),
+        provenance=NormalizationProvenance(
+            response_artifact_id=None,
+            response_sha256=None,
+            normalizer="gemini-generate-content",
+            normalizer_version="1.0.0",
+        ),
+    )
+    mentions = EntityMentionAnalyzer().analyze(
+        normalized,
+        AnalysisContext(language="pt-BR", entities=[]),
+        normalization_id=NORMALIZATION_ID,
+    )
+    judge = FakeRecommendationJudge(
+        RecommendationJudgeResult(
+            decisions=[],
+            execution=JudgeExecutionMetadata(
+                provider="fake",
+                requested_model="fake-model",
+                reported_model="must-not-leak",
+                prompt_version="fake-prompt-1.0.0",
+            ),
+        )
+    )
+    analysis = RecommendationAnalyzer(judge).analyze(
+        "Qual CRM devo escolher?",
+        normalized,
+        mentions,
+        normalization_id=NORMALIZATION_ID,
+    )
+
+    assert judge.calls == []
+    assert analysis.reported_model is None
+    analysis_id = repository.save("recommendation-no-response", analysis)
+    persisted = repository.find(analysis_id)
+
+    assert persisted is not None
+    assert persisted.reported_model is None
+    assert persisted.document == analysis.model_dump(mode="json")
+
+
+def test_persistence_conflict_does_not_modify_capture() -> None:
+    connect = connect_factory()
+    with connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """
+                SELECT id, record_sha256
+                FROM public.probe_runs
+                ORDER BY created_at, id
+                LIMIT 1
+                """
+        )
+        row = cursor.fetchone()
+    if row is None:
+        pytest.skip("Capture database has no probe_runs fixture")
+
+    run_id, before_sha256 = row
+    repository = ProbeAnalysisRepository(connect)
+    original = recommendation_analysis(run_id=run_id)
+    repository.save("capture-integrity-test", original)
+    conflicting = original.model_copy(
+        update={"entities": []},
+    )
+
+    with pytest.raises(AnalysisConflictError):
+        repository.save("capture-integrity-test", conflicting)
+
+    with connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT record_sha256 FROM public.probe_runs WHERE id = %s",
+            (run_id,),
+        )
+        row_after = cursor.fetchone()
+
+    assert row_after is not None
+    assert row_after[0] == before_sha256

@@ -130,6 +130,8 @@ class EntityRecommendation(BaseModel):
 class RecommendationAnalysis(BaseModel):
     run_id: UUID
     normalization_id: UUID | None = None
+    schema_version: str
+    normalization_status: NormalizationStatus
     language: str
     analyzer: str
     analyzer_version: str
@@ -194,6 +196,8 @@ class PerceptionJudgeResult(BaseModel):
 class PerceptionAnalysis(BaseModel):
     run_id: UUID
     normalization_id: UUID | None = None
+    schema_version: str
+    normalization_status: NormalizationStatus
     language: str
     analyzer: str
     analyzer_version: str
