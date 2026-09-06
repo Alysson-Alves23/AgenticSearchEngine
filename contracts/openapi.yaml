@@ -1,0 +1,374 @@
+openapi: 3.0.3
+info:
+  title: Agent Visibility Engine Capture API
+  version: 1.0.0
+  description: Local capture API with OpenAI Responses and Gemini generateContent adapters. Requests use camelCase; database query projections use snake_case. All times are UTC ISO-8601. No paid calls in the test suite.
+servers:
+  - url: http://127.0.0.1:8085
+paths:
+  /api/v1/catalog/providers:
+    get:
+      operationId: listProviders
+      responses:
+        '200': {description: Provider catalog, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Provider'}}}}}
+    post:
+      operationId: saveProvider
+      description: Create or change active status. Identifiers remain stable.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Provider'}}}}
+      responses:
+        '200': {description: Provider saved, content: {application/json: {schema: {$ref: '#/components/schemas/Provider'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+  /api/v1/catalog/surfaces:
+    get:
+      operationId: listSurfaces
+      responses:
+        '200': {description: Surface catalog, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Surface'}}}}}
+    post:
+      operationId: saveSurface
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Surface'}}}}
+      responses:
+        '200': {description: Surface saved, content: {application/json: {schema: {$ref: '#/components/schemas/Surface'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/catalog/models:
+    get:
+      operationId: listModels
+      responses:
+        '200': {description: Model catalog, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Model'}}}}}
+    post:
+      operationId: saveModel
+      description: Register an explicit model identifier and its declared search capability. Does not implement an adapter or verify account access.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Model'}}}}
+      responses:
+        '200': {description: Model saved, content: {application/json: {schema: {$ref: '#/components/schemas/Model'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/queries:
+    post:
+      operationId: createQuery
+      requestBody: {$ref: '#/components/requestBodies/QueryText'}
+      responses:
+        '201': {description: Query and first immutable revision created, content: {application/json: {schema: {$ref: '#/components/schemas/Revision'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+  /api/v1/queries/{id}/revisions:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: addRevision
+      requestBody: {$ref: '#/components/requestBodies/QueryText'}
+      responses:
+        '201': {description: New immutable revision, content: {application/json: {schema: {$ref: '#/components/schemas/Revision'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: listRevisions
+      responses:
+        '200': {description: Revisions ordered by revision number, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Revision'}}}}}
+  /api/v1/query-revisions/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getRevision
+      responses:
+        '200': {description: Immutable revision, content: {application/json: {schema: {$ref: '#/components/schemas/Revision'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/probes:
+    post:
+      operationId: submitProbe
+      description: Atomically expands targets times repetitions, up to 1000 jobs. Identical content and key returns the existing submission even if the catalog was later disabled. Retries are attempts of the same job.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProbeSpecification'}}}}
+      responses:
+        '202':
+          description: Accepted or idempotently replayed
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  jobIds: {type: array, items: {type: string, format: uuid}}
+                  links: {type: object, additionalProperties: {type: string}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: listProbes
+      parameters: [{$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}]
+      responses:
+        '200': {description: Probes ordered by created_at and id, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Probe'}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+  /api/v1/probes/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getProbe
+      responses:
+        '200': {description: Probe, content: {application/json: {schema: {$ref: '#/components/schemas/Probe'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      parameters:
+        - {$ref: '#/components/parameters/RequestId'}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/JobState'}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Jobs, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Job'}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+  /api/v1/jobs/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getJob
+      responses:
+        '200': {description: Job state and frozen configuration, content: {application/json: {schema: {$ref: '#/components/schemas/Job'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/jobs/{id}/cancel:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: cancelJob
+      description: Idempotent. Pending work is cancelled; running requests finish normally or time out, and cannot retry. Successful running work remains COMPLETED.
+      responses:
+        '200': {description: Current state, content: {application/json: {schema: {type: object, properties: {id: {type: string, format: uuid}, state: {$ref: '#/components/schemas/JobState'}}}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/runs:
+    get:
+      operationId: listRuns
+      parameters:
+        - {$ref: '#/components/parameters/RequestId'}
+        - {$ref: '#/components/parameters/JobId'}
+        - {name: outcome, in: query, schema: {$ref: '#/components/schemas/Outcome'}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Terminal attempts, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Run'}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+  /api/v1/runs/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getRun
+      responses:
+        '200': {description: Immutable evidence, content: {application/json: {schema: {$ref: '#/components/schemas/Run'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/artifacts:
+    get:
+      operationId: listArtifacts
+      parameters: [{$ref: '#/components/parameters/JobId'}, {$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}]
+      responses:
+        '200': {description: Artifact metadata without payload, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Artifact'}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+  /api/v1/artifacts/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getArtifact
+      responses:
+        '200': {description: Artifact metadata, content: {application/json: {schema: {$ref: '#/components/schemas/Artifact'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/artifacts/{id}/body:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: downloadArtifact
+      responses:
+        '200':
+          description: Exact stored bytes after any documented sanitization. Content-Type follows the stored artifact. Always served as attachment.
+          headers: {ETag: {description: Quoted SHA-256 of stored bytes, schema: {type: string}}}
+          content: {'*/*': {schema: {type: string, format: binary}}}
+        '404': {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    RequestId: {name: requestId, in: query, schema: {type: string, format: uuid}}
+    JobId: {name: jobId, in: query, schema: {type: string, format: uuid}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+    Offset: {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+  requestBodies:
+    QueryText:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [queryText]
+            additionalProperties: false
+            properties: {queryText: {type: string, minLength: 1, maxLength: 32000}}
+  responses:
+    Problem:
+      description: Problem Details; validation errors identify fields without echoing sensitive values.
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              type: {type: string}
+              title: {type: string}
+              status: {type: integer}
+              detail: {type: string}
+              instance: {type: string}
+              errors: {type: array, items: {type: object, properties: {field: {type: string}, message: {type: string}}}}
+  schemas:
+    Provider:
+      type: object
+      required: [id, active]
+      additionalProperties: false
+      properties: {id: {type: string, maxLength: 200}, active: {type: boolean}}
+    Surface:
+      type: object
+      required: [provider, id, active]
+      additionalProperties: false
+      properties: {provider: {type: string}, id: {type: string}, active: {type: boolean}}
+    Model:
+      type: object
+      required: [provider, surface, id, active, webSearchSupported]
+      additionalProperties: false
+      properties: {provider: {type: string}, surface: {type: string}, id: {type: string}, active: {type: boolean}, webSearchSupported: {type: boolean}}
+    Revision:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        queryId: {type: string, format: uuid}
+        revision: {type: integer, minimum: 1}
+        queryText: {type: string}
+        createdAt: {type: string, format: date-time}
+    Target:
+      type: object
+      description: 'Adapters: openai / responses-api (default credential profile) and gemini / generate-content (gemini credential profile). Gemini model IDs must omit models/; model selection is explicit. Credentials are configured only in the server environment.'
+      example: {provider: gemini, surface: generate-content, model: gemini-2.5-flash, credentialProfileId: gemini}
+      required: [provider, surface, model, credentialProfileId]
+      additionalProperties: false
+      properties: {provider: {type: string}, surface: {type: string}, model: {type: string}, credentialProfileId: {type: string}}
+    Protocol:
+      type: object
+      required: [id, version]
+      additionalProperties: false
+      properties:
+        id: {type: string, minLength: 1}
+        version: {type: string, minLength: 1}
+        instructions: {type: string, nullable: true, maxLength: 32000}
+        webSearch: {type: string, enum: ['OFF', AUTO, REQUIRED], default: AUTO, description: 'Gemini supports OFF and AUTO; REQUIRED returns 400 before job creation. AUTO enables search but does not prove it occurred.'}
+        maxOutputTokens: {type: integer, nullable: true, minimum: 16, maximum: 32768}
+    Locale:
+      type: object
+      description: 'Preserved in every snapshot. Gemini does not translate these fields to Google Search location parameters or hidden prompt instructions.'
+      required: [language, country, timezone]
+      additionalProperties: false
+      properties:
+        language: {type: string, example: pt-BR}
+        country: {type: string, pattern: '^[A-Z]{2}$', example: BR}
+        timezone: {type: string, example: America/Sao_Paulo}
+        city: {type: string, nullable: true}
+        region: {type: string, nullable: true}
+    ProbeSpecification:
+      type: object
+      required: [queryRevisionId, targets, repetitions, protocol, locale]
+      additionalProperties: false
+      properties:
+        queryRevisionId: {type: string, format: uuid}
+        targets: {type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: {$ref: '#/components/schemas/Target'}}
+        repetitions: {type: integer, minimum: 1, maximum: 100}
+        protocol: {$ref: '#/components/schemas/Protocol'}
+        locale: {$ref: '#/components/schemas/Locale'}
+    Snapshot:
+      type: object
+      properties:
+        queryId: {type: string, format: uuid}
+        queryRevisionId: {type: string, format: uuid}
+        queryText: {type: string}
+        target: {$ref: '#/components/schemas/Target'}
+        protocol: {$ref: '#/components/schemas/Protocol'}
+        locale: {$ref: '#/components/schemas/Locale'}
+    Probe:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        query_revision_id: {type: string, format: uuid}
+        specification: {$ref: '#/components/schemas/ProbeSpecification'}
+        created_at: {type: string, format: date-time}
+    JobState: {type: string, enum: [PENDING, RUNNING, RETRY_WAIT, COMPLETED, FAILED, CANCELLED]}
+    Outcome: {type: string, enum: [RESPONSE, HTTP_ERROR, NETWORK_ERROR, TIMEOUT, INTERRUPTED, INTERNAL_ERROR]}
+    Job:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid}
+        target_index: {type: integer, minimum: 0}
+        replicate_index: {type: integer, minimum: 1}
+        provider_id: {type: string}
+        surface_id: {type: string}
+        model_id: {type: string}
+        credential_profile_id: {type: string}
+        snapshot: {$ref: '#/components/schemas/Snapshot'}
+        state: {$ref: '#/components/schemas/JobState'}
+        attempt_number: {type: integer}
+        max_attempts: {type: integer}
+        timeout_seconds: {type: integer}
+        cancel_requested: {type: boolean}
+        available_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time, nullable: true}
+    Artifact:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        job_id: {type: string, format: uuid}
+        attempt_number: {type: integer}
+        kind: {type: string, enum: [REQUEST, RESPONSE]}
+        byte_length: {type: integer, format: int64}
+        content_type: {type: string}
+        headers: {type: object, additionalProperties: {type: string}}
+        sha256: {type: string, minLength: 64, maxLength: 64}
+        sanitization_version: {type: string}
+        sanitized: {type: boolean}
+        hash_scope: {type: string, enum: [CAPTURED_BODY, SANITIZED_BODY]}
+        created_at: {type: string, format: date-time}
+    Run:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        job_id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid}
+        attempt_number: {type: integer}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        http_status: {type: integer, nullable: true}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+        elapsed_ms: {type: integer, format: int64, nullable: true}
+        request_artifact_id: {type: string, format: uuid}
+        response_artifact_id: {type: string, format: uuid, nullable: true}
+        record: {$ref: '#/components/schemas/RunRecord'}
+        canonical_record: {type: string, description: Exact UTF-8 input of record_sha256}
+        record_sha256: {type: string, minLength: 64, maxLength: 64}
+        created_at: {type: string, format: date-time}
+    RunRecord:
+      type: object
+      description: Versioned immutable historical record. No derived recommendation or cost fields.
+      properties:
+        schema_version: {type: string, enum: [probe-run/1.0]}
+        hash_version: {type: string, enum: [sorted-json/1.0]}
+        run_id: {type: string, format: uuid}
+        job_id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid}
+        attempt_number: {type: integer}
+        replicate_index: {type: integer}
+        snapshot: {$ref: '#/components/schemas/Snapshot'}
+        snapshot_sanitized: {type: boolean}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+        elapsed_ms: {type: integer, format: int64, nullable: true}
+        transport_outcome: {$ref: '#/components/schemas/Outcome'}
+        http_status: {type: integer, nullable: true}
+        result_uncertain: {type: boolean}
+        failure_code: {type: string, nullable: true}
+        request_artifact_id: {type: string, format: uuid}
+        response_artifact_id: {type: string, format: uuid, nullable: true}
+        request_sha256: {type: string}
+        response_sha256: {type: string, nullable: true}
+        engine_version: {type: string}
+        adapter_version: {type: string}
+        runtime_build: {type: string}
+        worker_instance_id: {type: string}
+        endpoint: {type: string, format: uri}
+        http_method: {type: string, enum: [POST]}
+        reported_model: {type: string, nullable: true}
+        provider_status: {type: string, nullable: true}
+        provider_request_id: {type: string, nullable: true}
+        usage: {type: object, nullable: true, additionalProperties: true}

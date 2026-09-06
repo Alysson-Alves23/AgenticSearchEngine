@@ -1,0 +1,6 @@
+{
+  "responseId": "gemini_fixture",
+  "modelVersion": "fixture-model",
+  "candidates": [{"content": {"role": "model", "parts": [{"text": "Resposta de teste."}]}, "finishReason": "STOP", "groundingMetadata": {"webSearchQueries": ["consulta de teste"], "groundingChunks": [{"web": {"uri": "https://example.org", "title": "Fonte de teste"}}]}}],
+  "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5, "totalTokenCount": 15}
+}

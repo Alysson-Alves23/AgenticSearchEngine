@@ -1,0 +1,38 @@
+name: agenticsearchengine
+services:
+  postgres:
+    image: postgres:17.11
+    environment:
+      POSTGRES_DB: ${DB_NAME:-agent_visibility}
+      POSTGRES_USER: ${DB_USERNAME:-capture}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-capture_local}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${DB_PORT:-5435}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  capture:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: capture/Dockerfile
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: 8085
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-agent_visibility}
+      DB_USERNAME: ${DB_USERNAME:-capture}
+      DB_PASSWORD: ${DB_PASSWORD:-capture_local}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8085}:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  postgres_data:

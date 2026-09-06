@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:${DB_PORT:5435}/${DB_NAME:agent_visibility}}
+    username: ${DB_USERNAME:capture}
+    password: ${DB_PASSWORD:capture_local}

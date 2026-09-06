@@ -1,0 +1,196 @@
+import pytest
+from agent_visibility_analysis.normalization.gemini.generate_content import (
+    GeminiGenerateContentNormalizer,
+)
+
+
+def test_normalizes_text_model_search_citations_and_supports() -> None:
+    payload = {
+        "modelVersion": "gemini-2.5-flash",
+        "candidates": [
+            {
+                "content": {
+                    "parts": [{"text": "Parte 1"}, {"text": "\nParte 2"}]
+                },
+                "groundingMetadata": {
+                    "webSearchQueries": ["consulta", "  ", 42],
+                    "groundingChunks": [
+                        {"web": {"uri": "https://one.example", "title": "One"}},
+                        {"retrievedContext": {"text": "ignored"}},
+                        {"web": {"uri": "  "}},
+                        {"web": {"uri": "https://two.example"}},
+                    ],
+                    "groundingSupports": [
+                        {
+                            "segment": {
+                                "startIndex": 0,
+                                "endIndex": 7,
+                                "text": "Parte 1",
+                            },
+                            "groundingChunkIndices": [0, 3, "ignored", True],
+                        }
+                    ],
+                },
+            }
+        ],
+    }
+
+    response, citations, supports, search, reported_model = (
+        GeminiGenerateContentNormalizer().normalize_response(payload)
+    )
+
+    assert response.text == "Parte 1\nParte 2"
+    assert [(citation.source_index, citation.url, citation.title) for citation in citations] == [
+        (0, "https://one.example", "One"),
+        (3, "https://two.example", None),
+    ]
+    assert supports[0].model_dump() == {
+        "start_index": 0,
+        "end_index": 7,
+        "text": "Parte 1",
+        "source_indices": [0, 3],
+    }
+    assert search.observed is True
+    assert search.queries == ["consulta"]
+    assert reported_model == "gemini-2.5-flash"
+
+
+def test_missing_grounding_is_a_valid_non_search_response() -> None:
+    payload = {
+        "modelVersion": "  ",
+        "candidates": [{"content": {"parts": [{"text": "Resposta"}]}}],
+    }
+
+    response, citations, supports, search, reported_model = (
+        GeminiGenerateContentNormalizer().normalize_response(payload)
+    )
+
+    assert response.text == "Resposta"
+    assert citations == []
+    assert supports == []
+    assert search.observed is False
+    assert search.queries == []
+    assert reported_model is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Olá 🔎 ç 你好", "A\n\nB"],
+)
+def test_preserves_unicode_and_line_breaks(text: str) -> None:
+    payload = {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+    response, *_ = GeminiGenerateContentNormalizer().normalize_response(payload)
+
+    assert response.text == text
+
+
+def test_search_entry_point_is_search_evidence() -> None:
+    payload = {
+        "candidates": [
+            {
+                "content": {"parts": [{"text": "Resposta"}]},
+                "groundingMetadata": {
+                    "searchEntryPoint": {"renderedContent": "<search>"}
+                },
+            }
+        ]
+    }
+
+    _, _, _, search, _ = GeminiGenerateContentNormalizer().normalize_response(
+        payload
+    )
+
+    assert search.observed is True
+    assert search.queries == []
+
+
+def test_supports_keep_only_valid_web_source_indices() -> None:
+    payload = {
+        "candidates": [
+            {
+                "content": {"parts": [{"text": "Resposta"}]},
+                "groundingMetadata": {
+                    "groundingChunks": [
+                        {"web": {"uri": "https://one.example"}},
+                        {"retrievedContext": {"text": "arquivo"}},
+                        {"web": {"uri": "https://two.example"}},
+                    ],
+                    "groundingSupports": [
+                        {
+                            "segment": {"text": "Resposta"},
+                            "groundingChunkIndices": [0, 1, 2, -1, 999, True],
+                        },
+                        {},
+                        "invalid",
+                    ],
+                },
+            }
+        ]
+    }
+
+    _, _, supports, _, _ = GeminiGenerateContentNormalizer().normalize_response(
+        payload
+    )
+
+    assert len(supports) == 1
+    assert supports[0].source_indices == [0, 2]
+
+
+def test_rejects_multiple_candidates_instead_of_picking_first() -> None:
+    payload = {
+        "candidates": [
+            {"content": {"parts": [{"text": "Primeiro"}]}},
+            {"content": {"parts": [{"text": "Segundo"}]}},
+        ]
+    }
+
+    with pytest.raises(ValueError, match="exactly one candidate"):
+        GeminiGenerateContentNormalizer().normalize_response(payload)
+
+
+def test_normalization_does_not_mutate_input_and_is_deterministic() -> None:
+    payload = {
+        "modelVersion": "gemini-test",
+        "candidates": [
+            {
+                "content": {"parts": [{"text": "Resposta"}]},
+                "groundingMetadata": {
+                    "webSearchQueries": ["crm", "crm"],
+                    "groundingChunks": [
+                        {"web": {"uri": "https://example.org"}}
+                    ],
+                },
+            }
+        ],
+        "futureField": {"ignored": True},
+    }
+    original = payload.copy()
+    normalizer = GeminiGenerateContentNormalizer()
+
+    first = normalizer.normalize_response(payload)
+    second = normalizer.normalize_response(payload)
+
+    assert payload == original
+    assert first == second
+    assert first[3].queries == ["crm", "crm"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({}, "Gemini response has no candidates"),
+        ({"candidates": []}, "Gemini response has no candidates"),
+        ({"candidates": ["invalid"]}, "Gemini candidate is not an object"),
+        (
+            {"candidates": [{"content": {"parts": [{"inlineData": {}}]}}]},
+            "Gemini response has no text parts",
+        ),
+    ],
+)
+def test_rejects_payloads_without_text_candidate(
+    payload: dict[str, object],
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        GeminiGenerateContentNormalizer().normalize_response(payload)

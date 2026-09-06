@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: agent-visibility-capture
+  profiles:
+    default: local
+  jackson:
+    time-zone: UTC
+    deserialization:
+      fail-on-unknown-properties: true
+  datasource:
+    hikari:
+      connection-init-sql: SET TIME ZONE 'UTC'
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8085}
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+logging:
+  structured:
+    format:
+      console: logstash
+capture:
+  worker-enabled: ${CAPTURE_WORKER_ENABLED:true}
+  concurrency: 2
+  starts-per-minute: 10
+  timeout-seconds: 120
+  max-attempts: 3
+  lease-seconds: 45
+  poll-ms: 1000
+  heartbeat-ms: 10000
+  engine-version: '@project.version@'
+  runtime-build: ${CAPTURE_RUNTIME_BUILD:local-0.1.0}
+  openai-endpoint: https://api.openai.com/v1/responses
+  gemini-endpoint: https://generativelanguage.googleapis.com/v1beta/models
+  credentials:
+    default: ${OPENAI_API_KEY:}
+    gemini: ${GEMINI_API_KEY:}
