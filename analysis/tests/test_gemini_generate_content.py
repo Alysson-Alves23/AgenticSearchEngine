@@ -6,7 +6,7 @@ from agent_visibility_analysis.normalization.gemini.generate_content import (
 
 def test_normalizes_text_model_search_citations_and_supports() -> None:
     payload = {
-        "modelVersion": "gemini-2.5-flash",
+        "modelVersion": "gemini-reported-model",
         "candidates": [
             {
                 "content": {
@@ -52,7 +52,7 @@ def test_normalizes_text_model_search_citations_and_supports() -> None:
     }
     assert search.observed is True
     assert search.queries == ["consulta"]
-    assert reported_model == "gemini-2.5-flash"
+    assert reported_model == "gemini-reported-model"
 
 
 def test_missing_grounding_is_a_valid_non_search_response() -> None:

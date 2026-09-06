@@ -1,7 +1,7 @@
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class NormalizationStatus(str, Enum):
@@ -26,19 +26,18 @@ class NormalizedCitation(BaseModel):
     source_index: int
     url: str
     title: str | None = None
-    domain: str | None = None
 
 
 class NormalizedCitationSupport(BaseModel):
     start_index: int | None = None
     end_index: int | None = None
     text: str | None = None
-    source_indices: list[int] = []
+    source_indices: list[int] = Field(default_factory=list)
 
 
 class NormalizedSearch(BaseModel):
     observed: bool
-    queries: list[str] = []
+    queries: list[str] = Field(default_factory=list)
 
 
 class NormalizationProvenance(BaseModel):
@@ -55,5 +54,6 @@ class NormalizedProbe(BaseModel):
     target: NormalizedTarget
     response: NormalizedResponse | None
     citations: list[NormalizedCitation]
+    citation_supports: list[NormalizedCitationSupport]
     search: NormalizedSearch
     provenance: NormalizationProvenance
