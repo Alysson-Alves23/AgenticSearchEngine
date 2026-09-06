@@ -49,6 +49,7 @@ class EntityMentionAnalyzer:
             run_id=normalized.run_id,
             normalization_id=normalization_id,
             normalization_status=normalized.status,
+            language=context.language,
             text_available=text is not None,
             analyzer=self.NAME,
             analyzer_version=self.VERSION,
@@ -171,4 +172,3 @@ class EntityMentionAnalyzer:
                 continue
             selected.append(candidate)
         return tuple(selected)
-
