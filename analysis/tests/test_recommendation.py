@@ -119,12 +119,6 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
                     RecommendationStrength.PRIMARY,
                     response_text,
                 ),
-                decision(
-                    SALESFORCE_ID,
-                    RecommendationDecision.NEUTRAL,
-                    RecommendationStrength.NONE,
-                    response_text,
-                ),
             ]
         )
     )
@@ -140,10 +134,7 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     query, received_text, received_entities = judge.calls[0]
     assert query == "Qual CRM devo escolher?"
     assert received_text == response_text
-    assert [entity.entity_id for entity in received_entities] == [
-        HUBSPOT_ID,
-        SALESFORCE_ID,
-    ]
+    assert [entity.entity_id for entity in received_entities] == [HUBSPOT_ID]
     assert received_entities[0].mentions[0].text == "HubSpot"
 
     hubspot, salesforce = result.entities
@@ -152,6 +143,7 @@ def test_judge_receives_original_query_and_drives_primary_recommendation() -> No
     assert hubspot.explicitly_recommended is True
     assert hubspot.explicitly_discouraged is False
     assert salesforce.decision is RecommendationDecision.NEUTRAL
+    assert salesforce.evidence == []
     assert result.run_id == RUN_ID
     assert result.normalization_id == NORMALIZATION_ID
     assert result.language == "pt-BR"
@@ -175,12 +167,6 @@ def test_neutral_decisions_come_from_judge_not_regex(
             decisions=[
                 decision(
                     HUBSPOT_ID,
-                    RecommendationDecision.NEUTRAL,
-                    RecommendationStrength.NONE,
-                    response_text,
-                ),
-                decision(
-                    SALESFORCE_ID,
                     RecommendationDecision.NEUTRAL,
                     RecommendationStrength.NONE,
                     response_text,
@@ -284,6 +270,21 @@ def test_missing_response_does_not_call_judge() -> None:
     )
 
 
+def test_no_mentioned_entity_does_not_call_judge() -> None:
+    response_text = "Outra ferramenta é popular."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRecommendationJudge(RecommendationJudgeResult(decisions=[]))
+
+    result = RecommendationAnalyzer(judge).analyze(
+        "Qual CRM devo escolher?", normalized, mentions
+    )
+
+    assert judge.calls == []
+    assert result.text_available is True
+    assert all(entity.decision is RecommendationDecision.NEUTRAL for entity in result.entities)
+    assert all(entity.evidence == [] for entity in result.entities)
+
+
 def test_unknown_entity_returned_by_judge_is_rejected() -> None:
     response_text = "HubSpot é popular."
     normalized, mentions = normalized_and_mentions(response_text)
@@ -330,12 +331,6 @@ def test_invalid_evidence_span_is_rejected_instead_of_corrected() -> None:
                         )
                     ],
                 ),
-                decision(
-                    SALESFORCE_ID,
-                    RecommendationDecision.NEUTRAL,
-                    RecommendationStrength.NONE,
-                    response_text,
-                ),
             ]
         )
     )
@@ -358,12 +353,6 @@ def test_incompatible_decision_and_strength_are_rejected() -> None:
                     RecommendationStrength.NONE,
                     response_text,
                 ),
-                decision(
-                    SALESFORCE_ID,
-                    RecommendationDecision.NEUTRAL,
-                    RecommendationStrength.NONE,
-                    response_text,
-                ),
             ]
         )
     )
@@ -382,12 +371,6 @@ def test_same_input_and_same_fake_produce_identical_output() -> None:
             decisions=[
                 decision(
                     HUBSPOT_ID,
-                    RecommendationDecision.NEUTRAL,
-                    RecommendationStrength.NONE,
-                    response_text,
-                ),
-                decision(
-                    SALESFORCE_ID,
                     RecommendationDecision.NEUTRAL,
                     RecommendationStrength.NONE,
                     response_text,

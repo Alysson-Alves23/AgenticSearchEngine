@@ -88,16 +88,20 @@ class RecommendationAnalyzer:
                     mentions=entity.mentions,
                 )
                 for entity in mentions.entities
+                if entity.mentioned
             ]
-            result = self._judge.judge(
-                query=query,
-                response_text=text,
-                entities=judge_entities,
+            decisions = self._judge_decisions(
+                query,
+                text,
+                judge_entities,
             )
-            decisions = self._validate_result(result, text, judge_entities)
             entities = [
-                self._to_entity_recommendation(decisions[entity.entity_id])
-                for entity in judge_entities
+                (
+                    self._to_entity_recommendation(decisions[entity.entity_id])
+                    if entity.mentioned
+                    else self._empty_entity(entity.entity_id)
+                )
+                for entity in mentions.entities
             ]
 
         return RecommendationAnalysis(
@@ -111,6 +115,21 @@ class RecommendationAnalyzer:
             text_available=text is not None,
             entities=entities,
         )
+
+    def _judge_decisions(
+        self,
+        query: str,
+        response_text: str,
+        entities: list[JudgeEntity],
+    ) -> dict[UUID, RecommendationJudgeDecision]:
+        if not entities:
+            return {}
+        result = self._judge.judge(
+            query=query,
+            response_text=response_text,
+            entities=entities,
+        )
+        return self._validate_result(result, response_text, entities)
 
     @staticmethod
     def _empty_entity(entity_id: UUID) -> EntityRecommendation:
