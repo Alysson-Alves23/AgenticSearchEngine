@@ -11,6 +11,18 @@ class NormalizationStatus(str, Enum):
     UNSUPPORTED = "UNSUPPORTED"
 
 
+class ProbeEvidence(BaseModel):
+    run_id: UUID
+    provider: str
+    surface: str
+    requested_model: str
+    reported_model: str | None
+    response_artifact_id: UUID | None
+    response_sha256: str | None
+    response_body: bytes | None
+    outcome: str
+
+
 class NormalizedTarget(BaseModel):
     provider: str
     surface: str

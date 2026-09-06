@@ -4,75 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="initial commit">
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/base.py" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/gemini/__init__.py" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/gemini/generate_content.py" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/model.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.gitignore" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.gitignore" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/compiler.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/compiler.xml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/encodings.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/encodings.xml" afterDir="false" />
+    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="analysis module">
       <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/AgenticSearchEngine.iml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/AgenticSearchEngine.iml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/README.md" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/README.md" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/docker-compose.yml" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/pom.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/pom.xml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-collection.json" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-gemini-collection.json" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/run-local.ps1" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/smoke-live.ps1" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/CaptureApplication.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/api/CaptureQueryController.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/ArtifactSanitizer.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/CaptureQueries.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/CaptureReadRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/EvidenceRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/EvidenceWriter.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/JdbcCaptureReadRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/JdbcEvidenceRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/SecretSanitizer.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecuteJob.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionTransactions.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ProviderTransport.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/CompletionPolicy.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/ReservedJob.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/RetryPolicy.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/TransportResult.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdbcExecutionRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdkProviderTransport.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JobWorker.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/api/ProbeController.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeService.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/domain/ProbeSpecification.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/infrastructure/JdbcProbeRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/api/CatalogController.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/CatalogRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/CatalogService.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderAdapter.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderRegistry.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/domain/ExecutionTarget.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/GeminiGenerateContentAdapter.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/JdbcCatalogRepository.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/OpenAiResponsesAdapter.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiErrors.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiException.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/CaptureSettings.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/Ids.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/Json.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application-local.yml" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application-test.yml" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application.yml" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/db/migration/V1__capture_schema.sql" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/db/migration/V2__gemini_catalog.sql" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/static/openapi.yaml" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/ArchitectureTest.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/CaptureIntegrationTest.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/OpenApiTest.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/RetryPolicyTest.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/SecretSanitizerTest.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/WorkerIntegrationTest.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/base.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/base.py" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/model.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/model.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -332,7 +267,7 @@
       <workItem from="1788683427994" duration="261000" />
       <workItem from="1788683706840" duration="8748000" />
       <workItem from="1788699722394" duration="2051000" />
-      <workItem from="1788701800086" duration="2281000" />
+      <workItem from="1788701800086" duration="3370000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -350,7 +285,31 @@
       <option name="project" value="LOCAL" />
       <updated>1788693002126</updated>
     </task>
-    <option name="localTasksCounter" value="3" />
+    <task id="LOCAL-00003" summary="analysis module">
+      <option name="closed" value="true" />
+      <created>1788705563931</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1788705563931</updated>
+    </task>
+    <task id="LOCAL-00004" summary="analysis module">
+      <option name="closed" value="true" />
+      <created>1788705584949</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1788705584949</updated>
+    </task>
+    <task id="LOCAL-00005" summary="analysis module">
+      <option name="closed" value="true" />
+      <created>1788705897839</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1788705897840</updated>
+    </task>
+    <option name="localTasksCounter" value="6" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -358,7 +317,8 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial commit" />
-    <option name="LAST_COMMIT_MESSAGE" value="initial commit" />
+    <MESSAGE value="analysis module" />
+    <option name="LAST_COMMIT_MESSAGE" value="analysis module" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/AgenticSearchEngine$.coverage" NAME=" Coverage Results" MODIFIED="1788702653826" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="D:/AgenticSearchEngine/AgenticSearchEngine/analysis" />
