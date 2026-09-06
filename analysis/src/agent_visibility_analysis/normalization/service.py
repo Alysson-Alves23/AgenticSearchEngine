@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 from agent_visibility_analysis.normalization.model import (
     NormalizationProvenance,
@@ -48,7 +47,7 @@ class ProbeNormalizationService:
             )
 
         # Only a completed HTTP response can be interpreted as a provider
-        # payload. In particular, an HTTP error body is not a Gemini answer.
+        # payload. In particular, an HTTP error body is not a model answer.
         if evidence.outcome != "RESPONSE":
             return self._empty_probe(
                 evidence,
@@ -60,27 +59,9 @@ class ProbeNormalizationService:
         try:
             payload = json.loads(evidence.response_body)
             if not isinstance(payload, dict):
-                raise TypeError("Gemini response payload is not an object")
+                raise TypeError("Provider response payload is not an object")
 
-            if self._is_blocked_prompt(payload):
-                return self._empty_probe(
-                    evidence,
-                    NormalizationStatus.NORMALIZED,
-                    normalizer.NAME,
-                    normalizer.VERSION,
-                    reported_model=self._reported_model(
-                        payload,
-                        evidence,
-                    ),
-                )
-
-            (
-                response,
-                citations,
-                citation_supports,
-                search,
-                reported_model,
-            ) = normalizer.normalize_response(payload)
+            result = normalizer.normalize_response(payload)
         except (TypeError, ValueError):
             return self._empty_probe(
                 evidence,
@@ -95,12 +76,12 @@ class ProbeNormalizationService:
             status=NormalizationStatus.NORMALIZED,
             target=self._target(
                 evidence,
-                self._reported_model_value(reported_model, evidence),
+                self._reported_model_value(result.reported_model, evidence),
             ),
-            response=response,
-            citations=citations,
-            citation_supports=citation_supports,
-            search=search,
+            response=result.response,
+            citations=result.citations,
+            citation_supports=result.citation_supports,
+            search=result.search,
             provenance=self._provenance(
                 evidence,
                 normalizer.NAME,
@@ -114,7 +95,6 @@ class ProbeNormalizationService:
         status: NormalizationStatus,
         normalizer: str,
         normalizer_version: str,
-        reported_model: str | None = None,
     ) -> NormalizedProbe:
         return NormalizedProbe(
             schema_version=self.SCHEMA_VERSION,
@@ -122,7 +102,7 @@ class ProbeNormalizationService:
             status=status,
             target=self._target(
                 evidence,
-                self._reported_model_value(reported_model, evidence),
+                evidence.reported_model,
             ),
             response=None,
             citations=[],
@@ -134,26 +114,6 @@ class ProbeNormalizationService:
                 normalizer_version,
             ),
         )
-
-    @staticmethod
-    def _is_blocked_prompt(payload: dict[str, Any]) -> bool:
-        candidates = payload.get("candidates")
-        feedback = payload.get("promptFeedback")
-        return (
-            isinstance(candidates, list)
-            and not candidates
-            and isinstance(feedback, dict)
-            and isinstance(feedback.get("blockReason"), str)
-            and bool(feedback["blockReason"].strip())
-        )
-
-    @staticmethod
-    def _reported_model(
-        payload: dict[str, Any],
-        evidence: ProbeEvidence,
-    ) -> str | None:
-        value = payload.get("modelVersion")
-        return value if isinstance(value, str) and value.strip() else evidence.reported_model
 
     @staticmethod
     def _reported_model_value(

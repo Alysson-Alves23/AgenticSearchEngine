@@ -29,7 +29,10 @@ def test_postgres_read_translate_normalize_and_idempotently_persist() -> None:
     with connect() as connection, connection.cursor() as cursor:
         cursor.execute(
             """
-                SELECT r.id, r.record_sha256
+                SELECT r.id, r.record_sha256,
+                       r.record #>> '{snapshot,target,provider}',
+                       r.record #>> '{snapshot,target,surface}',
+                       r.record #>> '{snapshot,target,model}'
                 FROM public.probe_runs AS r
                 ORDER BY r.created_at, r.id
                 LIMIT 1
@@ -39,7 +42,7 @@ def test_postgres_read_translate_normalize_and_idempotently_persist() -> None:
     if row is None:
         pytest.skip("Capture database has no probe_runs fixture")
 
-    run_id, record_sha256 = row
+    run_id, record_sha256, provider, surface, requested_model = row
     capture = CaptureEvidenceRepository(connect)
     normalization = NormalizationRepository(connect)
     use_case = ProbeNormalizationUseCase(capture, normalization)
@@ -82,6 +85,9 @@ def test_postgres_read_translate_normalize_and_idempotently_persist() -> None:
     assert versioned_id != first_id
     assert count == 2
     assert preserved_record_sha256 == record_sha256
+    assert first.target.provider == provider
+    assert first.target.surface == surface
+    assert first.target.requested_model == requested_model
 
 
 @pytest.mark.parametrize(

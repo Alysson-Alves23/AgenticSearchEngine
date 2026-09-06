@@ -33,9 +33,9 @@ def run_migrations_offline() -> None:
         include_schemas=True,
         version_table_schema="analysis",
     )
-    context.execute("CREATE SCHEMA IF NOT EXISTS analysis")
 
     with context.begin_transaction():
+        context.execute("CREATE SCHEMA IF NOT EXISTS analysis")
         context.run_migrations()
 
 
@@ -47,7 +47,6 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        connection.exec_driver_sql("CREATE SCHEMA IF NOT EXISTS analysis")
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -56,6 +55,7 @@ def run_migrations_online() -> None:
         )
 
         with context.begin_transaction():
+            connection.exec_driver_sql("CREATE SCHEMA IF NOT EXISTS analysis")
             context.run_migrations()
 
 

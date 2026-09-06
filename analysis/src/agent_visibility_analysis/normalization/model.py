@@ -52,6 +52,16 @@ class NormalizedSearch(BaseModel):
     queries: list[str] = Field(default_factory=list)
 
 
+class ProviderNormalizationResult(BaseModel):
+    response: NormalizedResponse | None
+    citations: list[NormalizedCitation] = Field(default_factory=list)
+    citation_supports: list[NormalizedCitationSupport] = Field(
+        default_factory=list
+    )
+    search: NormalizedSearch
+    reported_model: str | None
+
+
 class NormalizationProvenance(BaseModel):
     response_artifact_id: UUID | None
     response_sha256: str | None

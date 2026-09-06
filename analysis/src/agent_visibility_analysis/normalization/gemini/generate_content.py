@@ -7,6 +7,7 @@ from agent_visibility_analysis.normalization.model import (
     NormalizedCitationSupport,
     NormalizedResponse,
     NormalizedSearch,
+    ProviderNormalizationResult,
 )
 
 
@@ -27,13 +28,16 @@ class GeminiGenerateContentNormalizer:
     def normalize_response(
         self,
         payload: dict[str, Any],
-    ) -> tuple[
-        NormalizedResponse,
-        list[NormalizedCitation],
-        list[NormalizedCitationSupport],
-        NormalizedSearch,
-        str | None,
-    ]:
+    ) -> ProviderNormalizationResult:
+        if self._is_blocked_prompt(payload):
+            return ProviderNormalizationResult(
+                response=None,
+                search=NormalizedSearch(observed=False),
+                reported_model=self._optional_string(
+                    payload.get("modelVersion")
+                ),
+            )
+
         candidate = self._first_candidate(payload)
 
         response = NormalizedResponse(
@@ -52,12 +56,24 @@ class GeminiGenerateContentNormalizer:
             payload.get("modelVersion")
         )
 
+        return ProviderNormalizationResult(
+            response=response,
+            citations=citations,
+            citation_supports=citation_supports,
+            search=search,
+            reported_model=reported_model,
+        )
+
+    @staticmethod
+    def _is_blocked_prompt(payload: dict[str, Any]) -> bool:
+        candidates = payload.get("candidates")
+        feedback = payload.get("promptFeedback")
         return (
-            response,
-            citations,
-            citation_supports,
-            search,
-            reported_model,
+            isinstance(candidates, list)
+            and not candidates
+            and isinstance(feedback, dict)
+            and isinstance(feedback.get("blockReason"), str)
+            and bool(feedback["blockReason"].strip())
         )
 
     def _first_candidate(

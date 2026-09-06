@@ -4,7 +4,10 @@ from uuid import UUID
 import pytest
 from agent_visibility_analysis.normalization.model import (
     NormalizationStatus,
+    NormalizedResponse,
+    NormalizedSearch,
     ProbeEvidence,
+    ProviderNormalizationResult,
 )
 from agent_visibility_analysis.normalization.registry import (
     NormalizerNotFoundError,
@@ -16,6 +19,21 @@ from agent_visibility_analysis.normalization.service import (
 
 RUN_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 ARTIFACT_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+
+
+class ProviderNeutralNormalizer:
+    NAME = "provider-neutral-test"
+    VERSION = "1.0.0"
+
+    def normalize_response(
+        self,
+        payload: dict[str, object],
+    ) -> ProviderNormalizationResult:
+        return ProviderNormalizationResult(
+            response=NormalizedResponse(text=str(payload["answer"])),
+            search=NormalizedSearch(observed=False),
+            reported_model="provider-reported-model",
+        )
 
 
 def evidence(
@@ -154,6 +172,27 @@ def test_blocked_prompt_is_valid_provider_response_without_text() -> None:
     assert normalized.response is None
     assert normalized.target.reported_model == "gemini-blocked-model"
     assert normalized.search.observed is False
+
+
+def test_service_consumes_provider_neutral_result_without_provider_rules() -> None:
+    registry = NormalizerRegistry(
+        registrations=[("custom", "generate", ProviderNeutralNormalizer())]
+    )
+    body = json.dumps({"answer": "Custom response"}).encode()
+
+    normalized = ProbeNormalizationService(registry).normalize(
+        evidence(
+            body,
+            provider="custom",
+            surface="generate",
+        )
+    )
+
+    assert normalized.status is NormalizationStatus.NORMALIZED
+    assert normalized.response is not None
+    assert normalized.response.text == "Custom response"
+    assert normalized.target.reported_model == "provider-reported-model"
+    assert normalized.provenance.normalizer == "provider-neutral-test"
 
 
 def test_registry_resolves_gemini_and_reports_missing_pair() -> None:

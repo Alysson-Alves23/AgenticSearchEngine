@@ -35,24 +35,26 @@ def test_normalizes_text_model_search_citations_and_supports() -> None:
         ],
     }
 
-    response, citations, supports, search, reported_model = (
-        GeminiGenerateContentNormalizer().normalize_response(payload)
-    )
+    result = GeminiGenerateContentNormalizer().normalize_response(payload)
 
-    assert response.text == "Parte 1\nParte 2"
-    assert [(citation.source_index, citation.url, citation.title) for citation in citations] == [
+    assert result.response is not None
+    assert result.response.text == "Parte 1\nParte 2"
+    assert [
+        (citation.source_index, citation.url, citation.title)
+        for citation in result.citations
+    ] == [
         (0, "https://one.example", "One"),
         (3, "https://two.example", None),
     ]
-    assert supports[0].model_dump() == {
+    assert result.citation_supports[0].model_dump() == {
         "start_index": 0,
         "end_index": 7,
         "text": "Parte 1",
         "source_indices": [0, 3],
     }
-    assert search.observed is True
-    assert search.queries == ["consulta"]
-    assert reported_model == "gemini-reported-model"
+    assert result.search.observed is True
+    assert result.search.queries == ["consulta"]
+    assert result.reported_model == "gemini-reported-model"
 
 
 def test_missing_grounding_is_a_valid_non_search_response() -> None:
@@ -61,16 +63,15 @@ def test_missing_grounding_is_a_valid_non_search_response() -> None:
         "candidates": [{"content": {"parts": [{"text": "Resposta"}]}}],
     }
 
-    response, citations, supports, search, reported_model = (
-        GeminiGenerateContentNormalizer().normalize_response(payload)
-    )
+    result = GeminiGenerateContentNormalizer().normalize_response(payload)
 
-    assert response.text == "Resposta"
-    assert citations == []
-    assert supports == []
-    assert search.observed is False
-    assert search.queries == []
-    assert reported_model is None
+    assert result.response is not None
+    assert result.response.text == "Resposta"
+    assert result.citations == []
+    assert result.citation_supports == []
+    assert result.search.observed is False
+    assert result.search.queries == []
+    assert result.reported_model is None
 
 
 @pytest.mark.parametrize(
@@ -80,9 +81,10 @@ def test_missing_grounding_is_a_valid_non_search_response() -> None:
 def test_preserves_unicode_and_line_breaks(text: str) -> None:
     payload = {"candidates": [{"content": {"parts": [{"text": text}]}}]}
 
-    response, *_ = GeminiGenerateContentNormalizer().normalize_response(payload)
+    result = GeminiGenerateContentNormalizer().normalize_response(payload)
 
-    assert response.text == text
+    assert result.response is not None
+    assert result.response.text == text
 
 
 def test_search_entry_point_is_search_evidence() -> None:
@@ -97,12 +99,10 @@ def test_search_entry_point_is_search_evidence() -> None:
         ]
     }
 
-    _, _, _, search, _ = GeminiGenerateContentNormalizer().normalize_response(
-        payload
-    )
+    result = GeminiGenerateContentNormalizer().normalize_response(payload)
 
-    assert search.observed is True
-    assert search.queries == []
+    assert result.search.observed is True
+    assert result.search.queries == []
 
 
 def test_supports_keep_only_valid_web_source_indices() -> None:
@@ -129,12 +129,10 @@ def test_supports_keep_only_valid_web_source_indices() -> None:
         ]
     }
 
-    _, _, supports, _, _ = GeminiGenerateContentNormalizer().normalize_response(
-        payload
-    )
+    result = GeminiGenerateContentNormalizer().normalize_response(payload)
 
-    assert len(supports) == 1
-    assert supports[0].source_indices == [0, 2]
+    assert len(result.citation_supports) == 1
+    assert result.citation_supports[0].source_indices == [0, 2]
 
 
 def test_rejects_multiple_candidates_instead_of_picking_first() -> None:
@@ -173,7 +171,7 @@ def test_normalization_does_not_mutate_input_and_is_deterministic() -> None:
 
     assert payload == original
     assert first == second
-    assert first[3].queries == ["crm", "crm"]
+    assert first.search.queries == ["crm", "crm"]
 
 
 @pytest.mark.parametrize(

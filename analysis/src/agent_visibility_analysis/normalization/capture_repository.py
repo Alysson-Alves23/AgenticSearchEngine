@@ -25,16 +25,15 @@ class CaptureEvidenceRepository:
                     """
                     SELECT
                       r.id,
-                      j.provider_id,
-                      j.surface_id,
-                      j.model_id,
+                      r.record #>> '{snapshot,target,provider}' AS provider,
+                      r.record #>> '{snapshot,target,surface}' AS surface,
+                      r.record #>> '{snapshot,target,model}' AS requested_model,
                       r.record ->> 'reported_model' AS reported_model,
                       r.response_artifact_id,
                       a.sha256,
                       a.body,
                       r.outcome
                     FROM public.probe_runs AS r
-                    JOIN public.probe_jobs AS j ON j.id = r.job_id
                     LEFT JOIN public.probe_artifacts AS a
                       ON a.id = r.response_artifact_id
                      AND a.kind = 'RESPONSE'
