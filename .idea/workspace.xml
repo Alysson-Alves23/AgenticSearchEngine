@@ -4,18 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="analysis module">
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/migrations/env.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/migrations/env.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/base.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/base.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/capture_repository.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/capture_repository.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/gemini/generate_content.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/gemini/generate_content.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/model.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/model.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/service.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/service.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_gemini_generate_content.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_gemini_generate_content.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_normalization_service.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_normalization_service.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_postgres_persistence.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_postgres_persistence.py" afterDir="false" />
-    </list>
+    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="analysis module" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -274,7 +263,7 @@
       <workItem from="1788683427994" duration="261000" />
       <workItem from="1788683706840" duration="8748000" />
       <workItem from="1788699722394" duration="2051000" />
-      <workItem from="1788701800086" duration="5003000" />
+      <workItem from="1788701800086" duration="5695000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -332,7 +321,23 @@
       <option name="project" value="LOCAL" />
       <updated>1788708144041</updated>
     </task>
-    <option name="localTasksCounter" value="8" />
+    <task id="LOCAL-00008" summary="analysis module">
+      <option name="closed" value="true" />
+      <created>1788709117431</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1788709117431</updated>
+    </task>
+    <task id="LOCAL-00009" summary="analysis module">
+      <option name="closed" value="true" />
+      <created>1788709791614</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1788709791614</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
