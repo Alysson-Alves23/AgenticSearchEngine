@@ -4,12 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="Corrigido o boundary do `RecommendationAnalyzer`.&#10;&#10;Agora:&#10;&#10;- somente entidades com `mentioned=True` são enviadas ao judge;&#10;- entidades ausentes recebem localmente:&#10;  ```text&#10;  NEUTRAL&#10;  NONE&#10;  evidence=[]&#10;  ```&#10;- se nenhuma entidade for mencionada, o judge não é chamado;&#10;- a validação de decisões continua exigindo cobertura exata apenas das entidades julgadas;&#10;- `query`, texto e spans das entidades mencionadas permanecem encaminhados integralmente.&#10;&#10;A implementação do judge real com structured output ainda não foi iniciada; permanece como o próximo PBI, sem API externa ou persistência nesta etapa.">
+    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="adiciona integração com gemini">
       <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/probe_analysis/base.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/probe_analysis/base.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/probe_analysis/model.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/probe_analysis/model.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/probe_analysis/recommendation.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/probe_analysis/recommendation.py" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_recommendation.py" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/tests/test_recommendation.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -269,7 +265,7 @@
       <workItem from="1788683427994" duration="261000" />
       <workItem from="1788683706840" duration="8748000" />
       <workItem from="1788699722394" duration="2051000" />
-      <workItem from="1788701800086" duration="14058000" />
+      <workItem from="1788701800086" duration="15355000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -399,7 +395,15 @@
       <option name="project" value="LOCAL" />
       <updated>1788718082516</updated>
     </task>
-    <option name="localTasksCounter" value="17" />
+    <task id="LOCAL-00017" summary="adiciona integração com gemini">
+      <option name="closed" value="true" />
+      <created>1788723072686</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1788723072686</updated>
+    </task>
+    <option name="localTasksCounter" value="18" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -409,7 +413,8 @@
     <MESSAGE value="initial commit" />
     <MESSAGE value="analysis module" />
     <MESSAGE value="Corrigido o boundary do `RecommendationAnalyzer`.&#10;&#10;Agora:&#10;&#10;- somente entidades com `mentioned=True` são enviadas ao judge;&#10;- entidades ausentes recebem localmente:&#10;  ```text&#10;  NEUTRAL&#10;  NONE&#10;  evidence=[]&#10;  ```&#10;- se nenhuma entidade for mencionada, o judge não é chamado;&#10;- a validação de decisões continua exigindo cobertura exata apenas das entidades julgadas;&#10;- `query`, texto e spans das entidades mencionadas permanecem encaminhados integralmente.&#10;&#10;A implementação do judge real com structured output ainda não foi iniciada; permanece como o próximo PBI, sem API externa ou persistência nesta etapa." />
-    <option name="LAST_COMMIT_MESSAGE" value="Corrigido o boundary do `RecommendationAnalyzer`.&#10;&#10;Agora:&#10;&#10;- somente entidades com `mentioned=True` são enviadas ao judge;&#10;- entidades ausentes recebem localmente:&#10;  ```text&#10;  NEUTRAL&#10;  NONE&#10;  evidence=[]&#10;  ```&#10;- se nenhuma entidade for mencionada, o judge não é chamado;&#10;- a validação de decisões continua exigindo cobertura exata apenas das entidades julgadas;&#10;- `query`, texto e spans das entidades mencionadas permanecem encaminhados integralmente.&#10;&#10;A implementação do judge real com structured output ainda não foi iniciada; permanece como o próximo PBI, sem API externa ou persistência nesta etapa." />
+    <MESSAGE value="adiciona integração com gemini" />
+    <option name="LAST_COMMIT_MESSAGE" value="adiciona integração com gemini" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/AgenticSearchEngine$.coverage" NAME=" Coverage Results" MODIFIED="1788702653826" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="D:/AgenticSearchEngine/AgenticSearchEngine/analysis" />
