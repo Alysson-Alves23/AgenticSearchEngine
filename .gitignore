@@ -30,7 +30,16 @@ bin/
 .DS_Store
 
 # Maven and local runtime configuration
-/target/
+target/
 /.env
 /work/
 *.log
+
+# Python environments and build output
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+analysis/build/
+analysis/dist/

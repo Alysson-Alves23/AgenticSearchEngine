@@ -5,39 +5,86 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="initial commit">
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/compiler.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/encodings.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/jarRepositories.xml" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-collection.json" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-gemini-collection.json" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/GeminiGenerateContentAdapter.java" afterDir="false" />
-      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/db/migration/V2__gemini_catalog.sql" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.env.example" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.env.example" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/misc.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/misc.xml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/modules.xml" beforeDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/base.py" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/gemini/__init__.py" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/gemini/generate_content.py" afterDir="false" />
+      <change afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/analysis/src/agent_visibility_analysis/normalization/model.py" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.gitignore" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.gitignore" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/compiler.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/compiler.xml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/encodings.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/encodings.xml" afterDir="false" />
       <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/AgenticSearchEngine.iml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/AgenticSearchEngine.iml" afterDir="false" />
       <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/README.md" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/README.md" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/smoke-live.ps1" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/smoke-live.ps1" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/Main.java" beforeDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/SecretSanitizer.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/SecretSanitizer.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecuteJob.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecuteJob.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionTransactions.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionTransactions.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdkProviderTransport.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdkProviderTransport.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeService.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeService.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderAdapter.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderAdapter.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/OpenAiResponsesAdapter.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/OpenAiResponsesAdapter.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiErrors.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiErrors.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/CaptureSettings.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/CaptureSettings.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application.yml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application.yml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/static/openapi.yaml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/static/openapi.yaml" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/CaptureIntegrationTest.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/CaptureIntegrationTest.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/SecretSanitizerTest.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/SecretSanitizerTest.java" afterDir="false" />
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/WorkerIntegrationTest.java" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/WorkerIntegrationTest.java" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/docker-compose.yml" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/pom.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/pom.xml" afterDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-collection.json" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/postman-gemini-collection.json" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/run-local.ps1" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/scripts/smoke-live.ps1" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/CaptureApplication.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/api/CaptureQueryController.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/ArtifactSanitizer.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/CaptureQueries.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/CaptureReadRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/EvidenceRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/application/EvidenceWriter.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/JdbcCaptureReadRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/JdbcEvidenceRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/evidence/infrastructure/SecretSanitizer.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecuteJob.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ExecutionTransactions.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/application/ProviderTransport.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/CompletionPolicy.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/ReservedJob.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/RetryPolicy.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/domain/TransportResult.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdbcExecutionRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JdkProviderTransport.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/execution/infrastructure/JobWorker.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/api/ProbeController.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/application/ProbeService.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/domain/ProbeSpecification.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/probe/infrastructure/JdbcProbeRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/api/CatalogController.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/CatalogRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/CatalogService.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderAdapter.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/application/ProviderRegistry.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/domain/ExecutionTarget.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/GeminiGenerateContentAdapter.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/JdbcCatalogRepository.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/provider/infrastructure/OpenAiResponsesAdapter.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiErrors.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/ApiException.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/CaptureSettings.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/Ids.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java/dev/agentvisibility/shared/Json.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application-local.yml" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application-test.yml" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/application.yml" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/db/migration/V1__capture_schema.sql" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/db/migration/V2__gemini_catalog.sql" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources/static/openapi.yaml" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/ArchitectureTest.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/CaptureIntegrationTest.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/OpenApiTest.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/RetryPolicyTest.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/SecretSanitizerTest.java" beforeDir="false" />
+      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java/dev/agentvisibility/WorkerIntegrationTest.java" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Python Script" />
+      </list>
+    </option>
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="D:/AgenticSearchEngine/AgenticSearchEngine" />
@@ -78,7 +125,11 @@
     "Application.CaptureApplication.executor": "Run",
     "Application.Main.executor": "Run",
     "Docker.AgenticSearchEngine: Compose Deployment.executor": "Run",
+    "JUnit.ArchitectureTest.executor": "Run",
+    "JUnit.CaptureIntegrationTest.executor": "Run",
+    "JUnit.WorkerIntegrationTest.executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python tests.Python tests for tests.test_gemini_generate_content.test_normalizes_text_model_search_citations_and_supports.executor": "Run",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.git.unshallow": "true",
@@ -95,6 +146,9 @@
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
     "onboarding.tips.debug.path": "D:/AgenticSearchEngine/AgenticSearchEngine/src/Main.java",
+    "project.structure.last.edited": "SDKs",
+    "project.structure.proportion": "0.15234375",
+    "project.structure.side.proportion": "0.2",
     "to.speed.mode.migration.done": "true",
     "vue.rearranger.settings.migration": "true"
   }
@@ -104,16 +158,69 @@
       <recent name="D:\AgenticSearchEngine\AgenticSearchEngine" />
     </key>
   </component>
-  <component name="RunManager" selected="Application.CaptureApplication">
-    <configuration name="CaptureApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
-      <option name="ALTERNATIVE_JRE_PATH" value="21" />
-      <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
-      <option name="MAIN_CLASS_NAME" value="dev.agentvisibility.CaptureApplication" />
-      <module name="capture" />
-      <option name="WORKING_DIRECTORY" value="D:/AgenticSearchEngine/AgenticSearchEngine" />
+  <component name="RunManager" selected="Python tests.Python tests for tests.test_gemini_generate_content.test_normalizes_text_model_search_citations_and_supports">
+    <configuration name="WorkerIntegrationTest" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="ASE" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="dev.agentvisibility.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <option name="PACKAGE_NAME" value="dev.agentvisibility" />
+      <option name="MAIN_CLASS_NAME" value="dev.agentvisibility.WorkerIntegrationTest" />
+      <option name="TEST_OBJECT" value="class" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
+    </configuration>
+    <configuration default="true" type="JetRunConfigurationType">
+      <module name="ASE" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration default="true" type="KotlinStandaloneScriptRunConfigurationType">
+      <module name="ASE" />
+      <option name="filePath" />
+      <method v="2" />
+    </configuration>
+    <configuration default="true" type="PythonConfigurationType" factoryName="Python">
+      <module name="ASE" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration default="true" type="Python.FlaskServer">
+      <module name="ASE" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="launchJavascriptDebuger" value="false" />
+      <method v="2" />
     </configuration>
     <configuration name="CaptureApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
       <module name="capture" />
@@ -122,12 +229,17 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
-    <configuration name="AgenticSearchEngine: Compose Deployment" type="docker-deploy" factoryName="docker-compose.yml" temporary="true" server-name="Docker">
-      <deployment type="docker-compose.yml">
-        <settings>
-          <option name="sourceFilePath" value="../../../AgenticSearchEngine/AgenticSearchEngine/docker-compose.yml" />
-        </settings>
-      </deployment>
+    <configuration default="true" type="Tox" factoryName="Tox">
+      <module name="ASE" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
       <method v="2" />
     </configuration>
     <configuration default="true" type="docker-deploy" factoryName="docker-compose.yml" temporary="true">
@@ -136,15 +248,67 @@
       </deployment>
       <method v="2" />
     </configuration>
+    <configuration name="Python tests for tests.test_gemini_generate_content.test_normalizes_text_model_search_citations_and_supports" type="tests" factoryName="Autodetect" temporary="true" nameIsGenerated="true">
+      <module name="analysis" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="D:/AgenticSearchEngine/AgenticSearchEngine/analysis" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="_new_additionalArguments" value="&quot;&quot;" />
+      <option name="_new_target" value="&quot;tests.test_gemini_generate_content.test_normalizes_text_model_search_citations_and_supports&quot;" />
+      <option name="_new_targetType" value="&quot;PYTHON&quot;" />
+      <method v="2" />
+    </configuration>
+    <configuration default="true" type="tests" factoryName="Autodetect">
+      <module name="ASE" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="_new_additionalArguments" value="&quot;&quot;" />
+      <option name="_new_target" value="&quot;&quot;" />
+      <option name="_new_targetType" value="&quot;PATH&quot;" />
+      <method v="2" />
+    </configuration>
+    <configuration default="true" type="tests" factoryName="Doctests">
+      <module name="ASE" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="" />
+      <option name="CLASS_NAME" value="" />
+      <option name="METHOD_NAME" value="" />
+      <option name="FOLDER_NAME" value="" />
+      <option name="TEST_TYPE" value="TEST_SCRIPT" />
+      <option name="PATTERN" value="" />
+      <option name="USE_PATTERN" value="false" />
+      <method v="2" />
+    </configuration>
     <list>
-      <item itemvalue="Application.CaptureApplication" />
-      <item itemvalue="Docker.AgenticSearchEngine: Compose Deployment" />
+      <item itemvalue="JUnit.WorkerIntegrationTest" />
+      <item itemvalue="Python tests.Python tests for tests.test_gemini_generate_content.test_normalizes_text_model_search_citations_and_supports" />
       <item itemvalue="Spring Boot.CaptureApplication" />
     </list>
     <recent_temporary>
       <list>
-        <item itemvalue="Application.CaptureApplication" />
-        <item itemvalue="Docker.AgenticSearchEngine: Compose Deployment" />
+        <item itemvalue="Python tests.Python tests for tests.test_gemini_generate_content.test_normalizes_text_model_search_citations_and_supports" />
+        <item itemvalue="JUnit.WorkerIntegrationTest" />
       </list>
     </recent_temporary>
   </component>
@@ -166,7 +330,9 @@
       <workItem from="1788655122167" duration="697000" />
       <workItem from="1788656920418" duration="7925000" />
       <workItem from="1788683427994" duration="261000" />
-      <workItem from="1788683706840" duration="5260000" />
+      <workItem from="1788683706840" duration="8748000" />
+      <workItem from="1788699722394" duration="2051000" />
+      <workItem from="1788701800086" duration="2281000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -176,7 +342,15 @@
       <option name="project" value="LOCAL" />
       <updated>1788681906019</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="initial commit">
+      <option name="closed" value="true" />
+      <created>1788693002126</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1788693002126</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -185,5 +359,8 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial commit" />
     <option name="LAST_COMMIT_MESSAGE" value="initial commit" />
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/AgenticSearchEngine$.coverage" NAME=" Coverage Results" MODIFIED="1788702653826" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="D:/AgenticSearchEngine/AgenticSearchEngine/analysis" />
   </component>
 </project>

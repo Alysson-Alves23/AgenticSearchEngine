@@ -3,10 +3,10 @@
   <component name="NewModuleRootManager" inherit-compiler-output="true">
     <exclude-output />
     <content url="file://D:/AgenticSearchEngine/AgenticSearchEngine">
-      <sourceFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/src/main/java" isTestSource="false" />
-      <sourceFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/src/main/resources" type="java-resource" />
-      <sourceFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/src/test/java" isTestSource="true" />
-      <excludeFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/target" />
+      <sourceFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/capture/src/main/java" isTestSource="false" />
+      <sourceFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/capture/src/main/resources" type="java-resource" />
+      <sourceFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/capture/src/test/java" isTestSource="true" />
+      <excludeFolder url="file://D:/AgenticSearchEngine/AgenticSearchEngine/capture/target" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

@@ -12,6 +12,7 @@
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="ASE" options="" />
       <module name="capture" options="-parameters" />
     </option>
   </component>
