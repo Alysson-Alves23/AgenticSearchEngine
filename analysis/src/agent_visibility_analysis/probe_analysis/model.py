@@ -234,8 +234,17 @@ class RankingJudgeDecision(BaseModel):
     evidence: list[RankingEvidence] = Field(default_factory=list)
 
 
+class RankingRelation(BaseModel):
+    """An explicit partial-order observation between two entities."""
+
+    ahead_entity_id: UUID
+    behind_entity_id: UUID
+    evidence: list[RankingEvidence] = Field(default_factory=list)
+
+
 class RankingJudgeResult(BaseModel):
     decisions: list[RankingJudgeDecision] = Field(default_factory=list)
+    relations: list[RankingRelation] = Field(default_factory=list)
     execution: JudgeExecutionMetadata
 
 
@@ -264,3 +273,31 @@ class RankingAnalysis(BaseModel):
     prompt_version: str
     text_available: bool
     entities: list[EntityRanking] = Field(default_factory=list)
+    relations: list[RankingRelation] = Field(default_factory=list)
+
+
+class RankingJudgeRawDecision(BaseModel):
+    """Provider response shape before literal evidence localization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entity_id: UUID
+    position: int | None = Field(default=None, gt=0)
+    evidence_text: str
+
+
+class RankingJudgeRawRelation(BaseModel):
+    """Provider response shape for a partial ranking relation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ahead_entity_id: UUID
+    behind_entity_id: UUID
+    evidence_text: str
+
+
+class RankingJudgeStructuredOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decisions: list[RankingJudgeRawDecision] = Field(default_factory=list)
+    relations: list[RankingJudgeRawRelation] = Field(default_factory=list)

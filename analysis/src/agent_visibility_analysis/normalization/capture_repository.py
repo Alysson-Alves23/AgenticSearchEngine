@@ -9,7 +9,7 @@ from agent_visibility_analysis.normalization.model import ProbeEvidence
 
 
 class CaptureRunNotFoundError(LookupError):
-    """Raised when Capture has no run with the requested ID."""
+    """Raised when Capture has not run with the requested ID."""
 
 
 class CaptureEvidenceRepository:

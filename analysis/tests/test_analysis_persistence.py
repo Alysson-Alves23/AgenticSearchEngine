@@ -22,10 +22,14 @@ from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
     EntityMention,
     EntityPerception,
+    EntityRanking,
     EntityRecommendation,
     JudgeExecutionMetadata,
     PerceptionAnalysis,
     ProbeAnalysis,
+    RankingAnalysis,
+    RankingEvidence,
+    RankingRelation,
     RecommendationAnalysis,
     RecommendationDecision,
     RecommendationEvidence,
@@ -44,6 +48,7 @@ from agent_visibility_analysis.probe_analysis.repository import (
 RUN_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 NORMALIZATION_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 HUBSPOT_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
+SALESFORCE_ID = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
 
 
 def database_url() -> str:
@@ -152,12 +157,58 @@ def entity_mention_analysis() -> ProbeAnalysis:
     )
 
 
+def ranking_analysis() -> RankingAnalysis:
+    evidence = RankingEvidence(
+        start=0,
+        end=10,
+        text="1. HubSpot",
+    )
+    return RankingAnalysis(
+        run_id=RUN_ID,
+        normalization_id=NORMALIZATION_ID,
+        schema_version="1.0",
+        normalization_status=NormalizationStatus.NORMALIZED,
+        language="pt-BR",
+        analyzer="ranking",
+        analyzer_version="1.0.0",
+        judge="ranking-judge",
+        judge_version="1.0.0",
+        provider="gemini",
+        requested_model="gemini-test-model",
+        reported_model="gemini-reported-model",
+        prompt_version="ranking-prompt-1.0.0",
+        text_available=True,
+        entities=[
+            EntityRanking(
+                entity_id=HUBSPOT_ID,
+                position=1,
+                explicitly_ranked=True,
+                evidence=[evidence],
+            ),
+            EntityRanking(
+                entity_id=SALESFORCE_ID,
+                position=None,
+                explicitly_ranked=False,
+                evidence=[],
+            ),
+        ],
+        relations=[
+            RankingRelation(
+                ahead_entity_id=HUBSPOT_ID,
+                behind_entity_id=SALESFORCE_ID,
+                evidence=[evidence],
+            )
+        ],
+    )
+
+
 def test_postgres_persists_generic_analysis_documents_and_is_idempotent() -> None:
     repository = ProbeAnalysisRepository(connect_factory())
     documents: list[tuple[str, AnalysisDocument]] = [
         ("entity_mention", entity_mention_analysis()),
         ("recommendation", recommendation_analysis()),
         ("perception", perception_analysis()),
+        ("ranking", ranking_analysis()),
     ]
 
     for analysis_type, document in documents:
