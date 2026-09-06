@@ -285,7 +285,7 @@ def test_analysis_without_judge_call_is_persistable_with_null_reported_model() -
 
     assert judge.calls == []
     assert analysis.reported_model is None
-    analysis_id = repository.save("recommendation-no-response", analysis)
+    analysis_id = repository.save("recommendation", analysis)
     persisted = repository.find(analysis_id)
 
     assert persisted is not None
@@ -311,12 +311,12 @@ def test_analysis_persistence_does_not_modify_capture() -> None:
     run_id, before_sha256 = row
     repository = ProbeAnalysisRepository(connect)
     original = recommendation_analysis(run_id=run_id)
-    original_id = repository.save("capture-integrity-test", original)
+    original_id = repository.save("recommendation", original)
     conflicting = original.model_copy(
         update={"entities": []},
     )
 
-    conflicting_id = repository.save("capture-integrity-test", conflicting)
+    conflicting_id = repository.save("recommendation", conflicting)
 
     with connect() as connection, connection.cursor() as cursor:
         cursor.execute(
