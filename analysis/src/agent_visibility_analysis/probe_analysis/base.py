@@ -7,6 +7,7 @@ from agent_visibility_analysis.normalization.model import NormalizedProbe
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
     JudgeEntity,
+    PerceptionJudgeResult,
     ProbeAnalysis,
     RecommendationJudgeResult,
 )
@@ -43,3 +44,22 @@ class RecommendationJudge(Protocol):
         entities: list[JudgeEntity],
     ) -> RecommendationJudgeResult:
         """Classify explicit recommendation evidence for the supplied entities."""
+
+
+class PerceptionJudge(Protocol):
+    NAME: str
+    VERSION: str
+    PROVIDER: str
+    REQUESTED_MODEL: str
+    REPORTED_MODEL: str | None
+    PROMPT_VERSION: str
+
+    def judge(
+        self,
+        *,
+        query: str,
+        response_text: str,
+        language: str,
+        entities: list[JudgeEntity],
+    ) -> PerceptionJudgeResult:
+        """Extract literal perceptions for the supplied entities."""

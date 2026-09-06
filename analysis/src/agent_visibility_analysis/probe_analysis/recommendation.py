@@ -5,6 +5,11 @@ from uuid import UUID
 
 from agent_visibility_analysis.normalization.model import NormalizedProbe
 from agent_visibility_analysis.probe_analysis.base import RecommendationJudge
+from agent_visibility_analysis.probe_analysis.judge_validation import (
+    InvalidJudgeContract,
+    validate_exact_entity_ids,
+    validate_literal_span,
+)
 from agent_visibility_analysis.probe_analysis.model import (
     EntityMentionAnalysis,
     EntityRecommendation,
@@ -166,20 +171,16 @@ class RecommendationAnalyzer:
                 "Judge result must be RecommendationJudgeResult"
             )
 
-        expected_ids = {entity.entity_id for entity in entities}
         decisions = result.decisions
         actual_ids = [decision.entity_id for decision in decisions]
-        actual_id_set = set(actual_ids)
-        if len(actual_ids) != len(actual_id_set):
-            raise InvalidRecommendationJudgeResult(
-                "Judge returned duplicate decisions for an entity"
+        try:
+            validate_exact_entity_ids(
+                actual_ids,
+                {entity.entity_id for entity in entities},
+                entity_label="decisions",
             )
-        unknown_ids = actual_id_set - expected_ids
-        missing_ids = expected_ids - actual_id_set
-        if unknown_ids or missing_ids:
-            raise InvalidRecommendationJudgeResult(
-                "Judge decisions must contain exactly the supplied entity ids"
-            )
+        except InvalidJudgeContract as exc:
+            raise InvalidRecommendationJudgeResult(str(exc)) from exc
 
         for decision in decisions:
             cls._validate_decision(decision, response_text)
@@ -206,18 +207,16 @@ class RecommendationAnalyzer:
             )
 
         for evidence in decision.evidence:
-            if evidence.end <= evidence.start:
-                raise InvalidRecommendationJudgeResult(
-                    "Recommendation evidence span must be non-empty"
+            try:
+                validate_literal_span(
+                    start=evidence.start,
+                    end=evidence.end,
+                    text=evidence.text,
+                    response_text=response_text,
+                    evidence_label="Recommendation evidence",
                 )
-            if evidence.end > len(response_text):
-                raise InvalidRecommendationJudgeResult(
-                    "Recommendation evidence span exceeds response text"
-                )
-            if response_text[evidence.start : evidence.end] != evidence.text:
-                raise InvalidRecommendationJudgeResult(
-                    "Recommendation evidence text does not match its span"
-                )
+            except InvalidJudgeContract as exc:
+                raise InvalidRecommendationJudgeResult(str(exc)) from exc
 
     @staticmethod
     def _to_entity_recommendation(

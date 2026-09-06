@@ -4,9 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="adiciona integração com gemini">
-      <change beforePath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" beforeDir="false" afterPath="D:/AgenticSearchEngine/AgenticSearchEngine/.idea/workspace.xml" afterDir="false" />
-    </list>
+    <list default="true" id="d994cf20-7b87-424c-949e-9df0145d5428" name="Changes" comment="adiciona integração com gemini" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -265,7 +263,7 @@
       <workItem from="1788683427994" duration="261000" />
       <workItem from="1788683706840" duration="8748000" />
       <workItem from="1788699722394" duration="2051000" />
-      <workItem from="1788701800086" duration="15355000" />
+      <workItem from="1788701800086" duration="15831000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -403,7 +401,15 @@
       <option name="project" value="LOCAL" />
       <updated>1788723072686</updated>
     </task>
-    <option name="localTasksCounter" value="18" />
+    <task id="LOCAL-00018" summary="adiciona integração com gemini">
+      <option name="closed" value="true" />
+      <created>1788725659572</created>
+      <option name="number" value="00018" />
+      <option name="presentableId" value="LOCAL-00018" />
+      <option name="project" value="LOCAL" />
+      <updated>1788725659572</updated>
+    </task>
+    <option name="localTasksCounter" value="19" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

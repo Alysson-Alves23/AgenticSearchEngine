@@ -133,3 +133,66 @@ class RecommendationAnalysis(BaseModel):
     prompt_version: str
     text_available: bool
     entities: list[EntityRecommendation] = Field(default_factory=list)
+
+
+class PerceptionPolarity(str, Enum):
+    POSITIVE = "POSITIVE"
+    NEGATIVE = "NEGATIVE"
+    MIXED = "MIXED"
+    NEUTRAL = "NEUTRAL"
+
+
+class PerceptionEvidence(BaseModel):
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    text: str
+    polarity: PerceptionPolarity
+
+
+class EntityPerception(BaseModel):
+    entity_id: UUID
+    perceptions: list[PerceptionEvidence] = Field(default_factory=list)
+
+
+class PerceptionJudgeRawEvidence(BaseModel):
+    """Provider response shape before literal evidence localization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    polarity: PerceptionPolarity
+    evidence_text: str
+
+
+class PerceptionJudgeRawEntity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entity_id: UUID
+    perceptions: list[PerceptionJudgeRawEvidence] = Field(
+        default_factory=list
+    )
+
+
+class PerceptionJudgeStructuredOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entities: list[PerceptionJudgeRawEntity] = Field(default_factory=list)
+
+
+class PerceptionJudgeResult(BaseModel):
+    entities: list[EntityPerception] = Field(default_factory=list)
+
+
+class PerceptionAnalysis(BaseModel):
+    run_id: UUID
+    normalization_id: UUID | None = None
+    language: str
+    analyzer: str
+    analyzer_version: str
+    judge: str
+    judge_version: str
+    provider: str
+    requested_model: str
+    reported_model: str | None = None
+    prompt_version: str
+    text_available: bool
+    entities: list[EntityPerception] = Field(default_factory=list)

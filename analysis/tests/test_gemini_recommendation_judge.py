@@ -375,7 +375,7 @@ def test_http_error_preserves_provider_message_without_api_key() -> None:
 
     with (
         patch(
-            "agent_visibility_analysis.probe_analysis.gemini_recommendation.urlopen",
+            "agent_visibility_analysis.probe_analysis.gemini_transport.urlopen",
             side_effect=error,
         ),
         pytest.raises(
