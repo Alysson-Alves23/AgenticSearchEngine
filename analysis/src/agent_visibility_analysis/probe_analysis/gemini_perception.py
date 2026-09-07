@@ -28,6 +28,9 @@ from agent_visibility_analysis.probe_analysis.model import (
     PerceptionJudgeStructuredOutput,
     PerceptionPolarity,
 )
+from agent_visibility_analysis.probe_analysis.structured_output import (
+    StructuredOutputClient,
+)
 
 PerceptionJudgeTransport = GeminiTransport
 UrllibPerceptionJudgeTransport = UrllibGeminiTransport
@@ -97,7 +100,7 @@ class GeminiPerceptionJudge:
         timeout_seconds: float = 30.0,
         transport: PerceptionJudgeTransport | None = None,
     ) -> None:
-        self._client = GeminiStructuredOutputClient(
+        self._client: StructuredOutputClient = GeminiStructuredOutputClient(
             api_key=api_key,
             model=model,
             endpoint=endpoint,

@@ -9,6 +9,10 @@ from typing import Any, ClassVar, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from agent_visibility_analysis.probe_analysis.structured_output import (
+    StructuredGeneration,
+)
+
 
 class GeminiTransport(Protocol):
     """HTTP boundary shared by provider-specific Gemini judges."""
@@ -41,9 +45,8 @@ class GeminiStructuredOutputError(GeminiError):
 
 
 @dataclass(frozen=True)
-class GeminiGenerationResult:
-    text: str
-    reported_model: str | None
+class GeminiGenerationResult(StructuredGeneration):
+    pass
 
 
 class UrllibGeminiTransport:

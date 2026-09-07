@@ -29,6 +29,9 @@ from agent_visibility_analysis.probe_analysis.model import (
     RankingJudgeStructuredOutput,
     RankingRelation,
 )
+from agent_visibility_analysis.probe_analysis.structured_output import (
+    StructuredOutputClient,
+)
 
 RankingJudgeTransport = GeminiTransport
 UrllibRankingJudgeTransport = UrllibGeminiTransport
@@ -98,7 +101,7 @@ class GeminiRankingJudge:
         timeout_seconds: float = 30.0,
         transport: RankingJudgeTransport | None = None,
     ) -> None:
-        self._client = GeminiStructuredOutputClient(
+        self._client: StructuredOutputClient = GeminiStructuredOutputClient(
             api_key=api_key,
             model=model,
             endpoint=endpoint,
