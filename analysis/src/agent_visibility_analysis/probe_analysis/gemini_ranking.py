@@ -192,9 +192,11 @@ Do not infer ranking from recommendation strength, first textual mention, list o
 unless the list is explicitly numbered/ranked, praise, popularity, product details,
 perceptions, or citations. A statement that an entity is recommended is not by
 itself a ranking. PRIMARY/ALTERNATIVE concepts from another analyzer are not ranks.
-"Minha primeira escolha seria X" may support position 1 because it states a main
-preference. "1. X\\n2. Y" may support positions 1 and 2. "X fica à frente de Y"
-may support a relation without support for an absolute position.
+"Minha primeira escolha seria X" and "Minha principal escolha é X" may support
+position 1 because they state an unambiguous main preference. "First choice",
+"top choice", and equivalent wording in the response may have the same meaning.
+"1. X\\n2. Y" may support positions 1 and 2. "X fica à frente de Y" may support
+a relation without support for an absolute position.
 
 Every non-null position and every relation must include evidence_text as a non-empty
 literal substring copied exactly from response_text. Do not return character indexes;

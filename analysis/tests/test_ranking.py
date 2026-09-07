@@ -18,6 +18,7 @@ from agent_visibility_analysis.probe_analysis.model import (
     RankingEvidence,
     RankingJudgeDecision,
     RankingJudgeResult,
+    RankingRelation,
 )
 from agent_visibility_analysis.probe_analysis.ranking import (
     FakeRankingJudge,
@@ -148,12 +149,12 @@ def test_explicit_numbered_positions_are_auditable_and_query_is_forwarded() -> N
     assert result.judge == "fake-ranking-judge"
 
 
-def test_primary_choice_without_explicit_position_is_not_ranking() -> None:
+def test_primary_choice_is_explicit_top_one_ranking() -> None:
     response_text = "Minha principal escolha é HubSpot."
     normalized, mentions = normalized_and_mentions(response_text)
     judge = FakeRankingJudge(
         RankingJudgeResult(
-            decisions=[decision(HUBSPOT_ID, None, response_text)],
+            decisions=[decision(HUBSPOT_ID, 1, response_text)],
             execution=execution(),
         )
     )
@@ -162,9 +163,10 @@ def test_primary_choice_without_explicit_position_is_not_ranking() -> None:
         "Qual CRM devo escolher?", normalized, mentions
     )
 
-    assert all(entity.position is None for entity in result.entities)
-    assert all(not entity.explicitly_ranked for entity in result.entities)
-    assert all(entity.evidence == [] for entity in result.entities)
+    assert result.entities[0].position == 1
+    assert result.entities[0].explicitly_ranked is True
+    assert result.entities[0].evidence[0].text == response_text
+    assert result.entities[1].position is None
 
 
 def test_unmentioned_entities_are_resolved_locally_and_not_sent_to_judge() -> None:
@@ -261,6 +263,115 @@ def test_ranked_entity_requires_literal_evidence() -> None:
     with pytest.raises(InvalidRankingJudgeResult):
         RankingAnalyzer(judge).analyze(
             "Qual CRM devo escolher?", normalized, mentions
+        )
+
+
+def ranking_relation(
+    ahead_entity_id: UUID,
+    behind_entity_id: UUID,
+    response_text: str,
+    excerpt: str,
+) -> RankingRelation:
+    return RankingRelation(
+        ahead_entity_id=ahead_entity_id,
+        behind_entity_id=behind_entity_id,
+        evidence=[evidence(response_text, excerpt)],
+    )
+
+
+def test_relation_must_agree_with_absolute_positions() -> None:
+    response_text = (
+        "1. Salesforce\n2. HubSpot. HubSpot fica à frente de Salesforce."
+    )
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRankingJudge(
+        RankingJudgeResult(
+            decisions=[
+                decision(SALESFORCE_ID, 1, response_text),
+                decision(HUBSPOT_ID, 2, response_text),
+            ],
+            relations=[
+                ranking_relation(
+                    HUBSPOT_ID,
+                    SALESFORCE_ID,
+                    response_text,
+                    "HubSpot fica à frente de Salesforce.",
+                )
+            ],
+            execution=execution(),
+        )
+    )
+
+    with pytest.raises(
+        InvalidRankingJudgeResult,
+        match="contradicts absolute positions",
+    ):
+        RankingAnalyzer(judge).analyze(
+            "Qual CRM devo escolher?", normalized, mentions
+        )
+
+
+def test_ranking_relation_graph_must_be_acyclic() -> None:
+    response_text = (
+        "HubSpot fica à frente de Salesforce; Salesforce fica à frente de "
+        "Pipedrive; Pipedrive fica à frente de HubSpot."
+    )
+    normalized, _ = normalized_and_mentions(response_text)
+    mentions = EntityMentionAnalyzer().analyze(
+        normalized,
+        AnalysisContext(
+            language="pt-BR",
+            entities=[
+                EntityDefinition(entity_id=HUBSPOT_ID, canonical_name="HubSpot"),
+                EntityDefinition(
+                    entity_id=SALESFORCE_ID,
+                    canonical_name="Salesforce",
+                ),
+                EntityDefinition(
+                    entity_id=UNKNOWN_ID,
+                    canonical_name="Pipedrive",
+                ),
+            ],
+        ),
+        normalization_id=NORMALIZATION_ID,
+    )
+    judge = FakeRankingJudge(
+        RankingJudgeResult(
+            decisions=[
+                decision(HUBSPOT_ID, None, response_text),
+                decision(SALESFORCE_ID, None, response_text),
+                decision(UNKNOWN_ID, None, response_text),
+            ],
+            relations=[
+                ranking_relation(
+                    HUBSPOT_ID,
+                    SALESFORCE_ID,
+                    response_text,
+                    "HubSpot fica à frente de Salesforce",
+                ),
+                ranking_relation(
+                    SALESFORCE_ID,
+                    UNKNOWN_ID,
+                    response_text,
+                    "Salesforce fica à frente de Pipedrive",
+                ),
+                ranking_relation(
+                    UNKNOWN_ID,
+                    HUBSPOT_ID,
+                    response_text,
+                    "Pipedrive fica à frente de HubSpot",
+                ),
+            ],
+            execution=execution(),
+        )
+    )
+
+    with pytest.raises(
+        InvalidRankingJudgeResult,
+        match="acyclic",
+    ):
+        RankingAnalyzer(judge).analyze(
+            "Compare os CRMs.", normalized, mentions
         )
 
 

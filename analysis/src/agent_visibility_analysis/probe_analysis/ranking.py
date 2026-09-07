@@ -200,6 +200,7 @@ class RankingAnalyzer:
             raise InvalidRankingJudgeResult(str(exc)) from exc
 
         positions: dict[int, UUID] = {}
+        absolute_positions: dict[UUID, int] = {}
         for decision in decisions:
             cls._validate_decision(decision, response_text)
             if decision.position is not None:
@@ -210,6 +211,7 @@ class RankingAnalyzer:
                         f"{previous} and {decision.entity_id}"
                     )
                 positions[decision.position] = decision.entity_id
+                absolute_positions[decision.entity_id] = decision.position
 
         expected_ids = {entity.entity_id for entity in entities}
         relations: list[RankingRelation] = []
@@ -252,10 +254,51 @@ class RankingAnalyzer:
                 except InvalidJudgeContract as exc:
                     raise InvalidRankingJudgeResult(str(exc)) from exc
 
+            ahead_position = absolute_positions.get(relation.ahead_entity_id)
+            behind_position = absolute_positions.get(relation.behind_entity_id)
+            if (
+                ahead_position is not None
+                and behind_position is not None
+                and ahead_position >= behind_position
+            ):
+                raise InvalidRankingJudgeResult(
+                    "Ranking relation contradicts absolute positions"
+                )
+
             seen_relations.add(key)
             relations.append(relation.model_copy(deep=True))
 
+        cls._validate_relation_graph(relations)
         return {decision.entity_id: decision for decision in decisions}, relations
+
+    @staticmethod
+    def _validate_relation_graph(relations: list[RankingRelation]) -> None:
+        graph: dict[UUID, set[UUID]] = {}
+        for relation in relations:
+            graph.setdefault(relation.ahead_entity_id, set()).add(
+                relation.behind_entity_id
+            )
+            graph.setdefault(relation.behind_entity_id, set())
+
+        visiting: set[UUID] = set()
+        visited: set[UUID] = set()
+
+        def visit(entity_id: UUID) -> None:
+            if entity_id in visiting:
+                raise InvalidRankingJudgeResult(
+                    "Ranking relations must form an acyclic graph"
+                )
+            if entity_id in visited:
+                return
+
+            visiting.add(entity_id)
+            for behind_entity_id in graph[entity_id]:
+                visit(behind_entity_id)
+            visiting.remove(entity_id)
+            visited.add(entity_id)
+
+        for entity_id in graph:
+            visit(entity_id)
 
     @staticmethod
     def _validate_decision(

@@ -219,7 +219,7 @@ class PerceptionAnalysis(BaseModel):
 
 
 class RankingEvidence(BaseModel):
-    """Literal response span supporting an explicit ranking position."""
+    """Literal response span supporting an explicit ranking observation."""
 
     start: int = Field(ge=0)
     end: int = Field(ge=0)
