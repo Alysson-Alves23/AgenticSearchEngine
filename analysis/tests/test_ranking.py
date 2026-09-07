@@ -311,6 +311,36 @@ def test_relation_must_agree_with_absolute_positions() -> None:
         )
 
 
+def test_unranked_entity_cannot_precede_absolute_top_one() -> None:
+    response_text = "1. HubSpot. Salesforce fica à frente de HubSpot."
+    normalized, mentions = normalized_and_mentions(response_text)
+    judge = FakeRankingJudge(
+        RankingJudgeResult(
+            decisions=[
+                decision(HUBSPOT_ID, 1, response_text),
+                decision(SALESFORCE_ID, None, response_text),
+            ],
+            relations=[
+                ranking_relation(
+                    SALESFORCE_ID,
+                    HUBSPOT_ID,
+                    response_text,
+                    "Salesforce fica à frente de HubSpot.",
+                )
+            ],
+            execution=execution(),
+        )
+    )
+
+    with pytest.raises(
+        InvalidRankingJudgeResult,
+        match="position 1",
+    ):
+        RankingAnalyzer(judge).analyze(
+            "Qual CRM devo escolher?", normalized, mentions
+        )
+
+
 def test_ranking_relation_graph_must_be_acyclic() -> None:
     response_text = (
         "HubSpot fica à frente de Salesforce; Salesforce fica à frente de "
@@ -360,6 +390,64 @@ def test_ranking_relation_graph_must_be_acyclic() -> None:
                     HUBSPOT_ID,
                     response_text,
                     "Pipedrive fica à frente de HubSpot",
+                ),
+            ],
+            execution=execution(),
+        )
+    )
+
+    with pytest.raises(
+        InvalidRankingJudgeResult,
+        match="acyclic",
+    ):
+        RankingAnalyzer(judge).analyze(
+            "Compare os CRMs.", normalized, mentions
+        )
+
+
+def test_combined_absolute_and_relative_constraints_cannot_cycle() -> None:
+    response_text = (
+        "1. HubSpot\n3. Pipedrive. Pipedrive fica à frente de Salesforce. "
+        "Salesforce fica à frente de HubSpot."
+    )
+    normalized, _ = normalized_and_mentions(response_text)
+    mentions = EntityMentionAnalyzer().analyze(
+        normalized,
+        AnalysisContext(
+            language="pt-BR",
+            entities=[
+                EntityDefinition(entity_id=HUBSPOT_ID, canonical_name="HubSpot"),
+                EntityDefinition(
+                    entity_id=SALESFORCE_ID,
+                    canonical_name="Salesforce",
+                ),
+                EntityDefinition(
+                    entity_id=UNKNOWN_ID,
+                    canonical_name="Pipedrive",
+                ),
+            ],
+        ),
+        normalization_id=NORMALIZATION_ID,
+    )
+    judge = FakeRankingJudge(
+        RankingJudgeResult(
+            decisions=[
+                decision(HUBSPOT_ID, 1, response_text),
+                decision(UNKNOWN_ID, 3, response_text),
+                decision(SALESFORCE_ID, None, response_text),
+            ],
+            relations=[
+                ranking_relation(
+                    UNKNOWN_ID,
+                    SALESFORCE_ID,
+                    response_text,
+                    "Pipedrive fica à frente de Salesforce.",
+                ),
+                ranking_relation(
+                    SALESFORCE_ID,
+                    HUBSPOT_ID,
+                    response_text,
+                    "Salesforce fica à frente de HubSpot.",
                 ),
             ],
             execution=execution(),

@@ -268,12 +268,24 @@ class RankingAnalyzer:
             seen_relations.add(key)
             relations.append(relation.model_copy(deep=True))
 
-        cls._validate_relation_graph(relations)
+        cls._validate_relation_graph(relations, absolute_positions)
         return {decision.entity_id: decision for decision in decisions}, relations
 
     @staticmethod
-    def _validate_relation_graph(relations: list[RankingRelation]) -> None:
+    def _validate_relation_graph(
+        relations: list[RankingRelation],
+        absolute_positions: dict[UUID, int],
+    ) -> None:
         graph: dict[UUID, set[UUID]] = {}
+        absolute_entities = list(absolute_positions.items())
+        for ahead_entity_id, ahead_position in absolute_entities:
+            for behind_entity_id, behind_position in absolute_entities:
+                if ahead_position < behind_position:
+                    graph.setdefault(ahead_entity_id, set()).add(
+                        behind_entity_id
+                    )
+                    graph.setdefault(behind_entity_id, set())
+
         for relation in relations:
             graph.setdefault(relation.ahead_entity_id, set()).add(
                 relation.behind_entity_id
@@ -299,6 +311,38 @@ class RankingAnalyzer:
 
         for entity_id in graph:
             visit(entity_id)
+
+        top_entity_id = next(
+            (
+                entity_id
+                for entity_id, position in absolute_positions.items()
+                if position == 1
+            ),
+            None,
+        )
+        if top_entity_id is None:
+            return
+
+        reverse_graph: dict[UUID, set[UUID]] = {}
+        for ahead_entity_id, behind_entities in graph.items():
+            for behind_entity_id in behind_entities:
+                reverse_graph.setdefault(behind_entity_id, set()).add(
+                    ahead_entity_id
+                )
+
+        predecessors = set(reverse_graph.get(top_entity_id, set()))
+        pending = list(predecessors)
+        while pending:
+            entity_id = pending.pop()
+            for predecessor in reverse_graph.get(entity_id, set()):
+                if predecessor not in predecessors:
+                    predecessors.add(predecessor)
+                    pending.append(predecessor)
+
+        if predecessors:
+            raise InvalidRankingJudgeResult(
+                "No entity may precede absolute ranking position 1"
+            )
 
     @staticmethod
     def _validate_decision(
