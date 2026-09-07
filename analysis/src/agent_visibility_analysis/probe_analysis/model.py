@@ -301,3 +301,40 @@ class RankingJudgeStructuredOutput(BaseModel):
 
     decisions: list[RankingJudgeRawDecision] = Field(default_factory=list)
     relations: list[RankingJudgeRawRelation] = Field(default_factory=list)
+
+
+class CitationSupportLocalizationStatus(str, Enum):
+    PROVIDED_SPAN = "PROVIDED_SPAN"
+    LOCATED_FROM_TEXT = "LOCATED_FROM_TEXT"
+    UNLOCATABLE = "UNLOCATABLE"
+
+
+class CitationSourceObservation(BaseModel):
+    source_index: int
+    url: str
+    title: str | None = None
+
+
+class CitationSupportAttribution(BaseModel):
+    support_index: int = Field(ge=0)
+    source_indices: list[int] = Field(default_factory=list)
+    localization_status: CitationSupportLocalizationStatus
+    start: int | None = Field(default=None, ge=0)
+    end: int | None = Field(default=None, ge=0)
+    text: str | None = None
+    entity_ids: list[UUID] = Field(default_factory=list)
+
+
+class CitationAttributionAnalysis(BaseModel):
+    ANALYSIS_TYPE: ClassVar[str] = "citation_attribution"
+
+    run_id: UUID
+    normalization_id: UUID | None = None
+    schema_version: str
+    normalization_status: NormalizationStatus
+    language: str
+    text_available: bool
+    analyzer: str
+    analyzer_version: str
+    citations: list[CitationSourceObservation] = Field(default_factory=list)
+    supports: list[CitationSupportAttribution] = Field(default_factory=list)

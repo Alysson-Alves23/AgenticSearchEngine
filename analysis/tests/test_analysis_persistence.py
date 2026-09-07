@@ -20,6 +20,10 @@ from agent_visibility_analysis.probe_analysis.entity_mention import (
 )
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisContext,
+    CitationAttributionAnalysis,
+    CitationSourceObservation,
+    CitationSupportAttribution,
+    CitationSupportLocalizationStatus,
     EntityMention,
     EntityPerception,
     EntityRanking,
@@ -202,6 +206,39 @@ def ranking_analysis() -> RankingAnalysis:
     )
 
 
+def citation_attribution_analysis() -> CitationAttributionAnalysis:
+    return CitationAttributionAnalysis(
+        run_id=RUN_ID,
+        normalization_id=NORMALIZATION_ID,
+        schema_version="1.0",
+        normalization_status=NormalizationStatus.NORMALIZED,
+        language="pt-BR",
+        text_available=True,
+        analyzer="citation-attribution",
+        analyzer_version="1.0.0",
+        citations=[
+            CitationSourceObservation(
+                source_index=3,
+                url="https://example.test/hubspot",
+                title="HubSpot source",
+            )
+        ],
+        supports=[
+            CitationSupportAttribution(
+                support_index=0,
+                source_indices=[3],
+                localization_status=(
+                    CitationSupportLocalizationStatus.PROVIDED_SPAN
+                ),
+                start=0,
+                end=22,
+                text="Eu escolheria HubSpot.",
+                entity_ids=[HUBSPOT_ID],
+            )
+        ],
+    )
+
+
 def test_postgres_persists_generic_analysis_documents_and_is_idempotent() -> None:
     repository = ProbeAnalysisRepository(connect_factory())
     documents: list[tuple[str, AnalysisDocument]] = [
@@ -209,6 +246,7 @@ def test_postgres_persists_generic_analysis_documents_and_is_idempotent() -> Non
         ("recommendation", recommendation_analysis()),
         ("perception", perception_analysis()),
         ("ranking", ranking_analysis()),
+        ("citation_attribution", citation_attribution_analysis()),
     ]
 
     for analysis_type, document in documents:

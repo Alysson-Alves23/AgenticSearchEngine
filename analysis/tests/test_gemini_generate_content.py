@@ -58,6 +58,43 @@ def test_normalizes_text_model_search_citations_and_supports() -> None:
     assert result.reported_model == "gemini-reported-model"
 
 
+def test_unicode_support_indexes_follow_response_text_python_contract() -> None:
+    response_text = "😀 HubSpot é fácil de usar."
+    supported_text = "HubSpot é fácil"
+    start = response_text.index(supported_text)
+    payload = {
+        "candidates": [
+            {
+                "content": {"parts": [{"text": response_text}]},
+                "groundingMetadata": {
+                    "groundingChunks": [
+                        {"web": {"uri": "https://example.org"}}
+                    ],
+                    "groundingSupports": [
+                        {
+                            "segment": {
+                                "startIndex": start,
+                                "endIndex": start + len(supported_text),
+                                "text": supported_text,
+                            },
+                            "groundingChunkIndices": [0],
+                        }
+                    ],
+                },
+            }
+        ]
+    }
+
+    result = GeminiGenerateContentNormalizer().normalize_response(payload)
+
+    normalized_support = result.citation_supports[0]
+    assert normalized_support.start_index == start
+    assert normalized_support.end_index == start + len(supported_text)
+    assert response_text[
+        normalized_support.start_index : normalized_support.end_index
+    ] == normalized_support.text
+
+
 def test_missing_grounding_is_a_valid_non_search_response() -> None:
     payload = {
         "modelVersion": "  ",
