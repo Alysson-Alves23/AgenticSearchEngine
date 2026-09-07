@@ -338,3 +338,64 @@ class CitationAttributionAnalysis(BaseModel):
     analyzer_version: str
     citations: list[CitationSourceObservation] = Field(default_factory=list)
     supports: list[CitationSupportAttribution] = Field(default_factory=list)
+
+
+class ConsolidatedProbeSelection(BaseModel):
+    """The exact atomic analysis documents selected for one composition."""
+
+    entity_mention_analysis_id: UUID
+    recommendation_analysis_id: UUID
+    perception_analysis_id: UUID
+    ranking_analysis_id: UUID
+    citation_attribution_analysis_id: UUID
+
+
+class AnalysisComponentReference(BaseModel):
+    """The persisted identity of one atomic document used in a composition."""
+
+    analysis_id: UUID
+    analysis_type: str
+    document_sha256: str
+
+
+class ConsolidatedProbeSources(BaseModel):
+    """References to the five exact documents used by a consolidated view."""
+
+    entity_mention: AnalysisComponentReference
+    recommendation: AnalysisComponentReference
+    perception: AnalysisComponentReference
+    ranking: AnalysisComponentReference
+    citation_attribution: AnalysisComponentReference
+
+
+class ConsolidatedEntityObservation(BaseModel):
+    """Atomic observations joined by entity_id without reinterpretation."""
+
+    entity_id: UUID
+    mention: EntityMention
+    recommendation: EntityRecommendation
+    perception: EntityPerception
+    ranking: EntityRanking
+    citation_support_indices: list[int] = Field(default_factory=list)
+
+
+class ConsolidatedProbeAnalysis(BaseModel):
+    """Versioned composition of all semantic analyses for one probe."""
+
+    ANALYSIS_TYPE: ClassVar[str] = "consolidated_probe"
+
+    run_id: UUID
+    normalization_id: UUID | None = None
+    schema_version: str
+    normalization_status: NormalizationStatus
+    language: str
+    text_available: bool
+    analyzer: str
+    analyzer_version: str
+    sources: ConsolidatedProbeSources
+    entities: list[ConsolidatedEntityObservation] = Field(default_factory=list)
+    ranking_relations: list[RankingRelation] = Field(default_factory=list)
+    citations: list[CitationSourceObservation] = Field(default_factory=list)
+    citation_supports: list[CitationSupportAttribution] = Field(
+        default_factory=list
+    )

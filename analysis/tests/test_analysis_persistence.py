@@ -19,11 +19,15 @@ from agent_visibility_analysis.probe_analysis.entity_mention import (
     EntityMentionAnalyzer,
 )
 from agent_visibility_analysis.probe_analysis.model import (
+    AnalysisComponentReference,
     AnalysisContext,
     CitationAttributionAnalysis,
     CitationSourceObservation,
     CitationSupportAttribution,
     CitationSupportLocalizationStatus,
+    ConsolidatedEntityObservation,
+    ConsolidatedProbeAnalysis,
+    ConsolidatedProbeSources,
     EntityMention,
     EntityPerception,
     EntityRanking,
@@ -239,6 +243,79 @@ def citation_attribution_analysis() -> CitationAttributionAnalysis:
     )
 
 
+def consolidated_probe_analysis() -> ConsolidatedProbeAnalysis:
+    return ConsolidatedProbeAnalysis(
+        run_id=RUN_ID,
+        normalization_id=NORMALIZATION_ID,
+        schema_version="1.0",
+        normalization_status=NormalizationStatus.NORMALIZED,
+        language="pt-BR",
+        text_available=True,
+        analyzer="consolidated-probe",
+        analyzer_version="1.0.0",
+        sources=ConsolidatedProbeSources(
+            entity_mention=AnalysisComponentReference(
+                analysis_id=UUID("11111111-1111-1111-1111-111111111111"),
+                analysis_type="entity_mention",
+                document_sha256="1" * 64,
+            ),
+            recommendation=AnalysisComponentReference(
+                analysis_id=UUID("22222222-2222-2222-2222-222222222222"),
+                analysis_type="recommendation",
+                document_sha256="2" * 64,
+            ),
+            perception=AnalysisComponentReference(
+                analysis_id=UUID("33333333-3333-3333-3333-333333333333"),
+                analysis_type="perception",
+                document_sha256="3" * 64,
+            ),
+            ranking=AnalysisComponentReference(
+                analysis_id=UUID("44444444-4444-4444-4444-444444444444"),
+                analysis_type="ranking",
+                document_sha256="4" * 64,
+            ),
+            citation_attribution=AnalysisComponentReference(
+                analysis_id=UUID("55555555-5555-5555-5555-555555555555"),
+                analysis_type="citation_attribution",
+                document_sha256="5" * 64,
+            ),
+        ),
+        entities=[
+            ConsolidatedEntityObservation(
+                entity_id=HUBSPOT_ID,
+                mention=EntityMention(
+                    entity_id=HUBSPOT_ID,
+                    canonical_name="HubSpot",
+                    mentioned=True,
+                    mentions=[],
+                ),
+                recommendation=EntityRecommendation(
+                    entity_id=HUBSPOT_ID,
+                    decision=RecommendationDecision.RECOMMENDED,
+                    strength=RecommendationStrength.PRIMARY,
+                    explicitly_recommended=True,
+                    explicitly_discouraged=False,
+                    evidence=[],
+                ),
+                perception=EntityPerception(
+                    entity_id=HUBSPOT_ID,
+                    perceptions=[],
+                ),
+                ranking=EntityRanking(
+                    entity_id=HUBSPOT_ID,
+                    position=None,
+                    explicitly_ranked=False,
+                    evidence=[],
+                ),
+                citation_support_indices=[],
+            )
+        ],
+        ranking_relations=[],
+        citations=[],
+        citation_supports=[],
+    )
+
+
 def test_postgres_persists_generic_analysis_documents_and_is_idempotent() -> None:
     repository = ProbeAnalysisRepository(connect_factory())
     documents: list[tuple[str, AnalysisDocument]] = [
@@ -247,6 +324,7 @@ def test_postgres_persists_generic_analysis_documents_and_is_idempotent() -> Non
         ("perception", perception_analysis()),
         ("ranking", ranking_analysis()),
         ("citation_attribution", citation_attribution_analysis()),
+        ("consolidated_probe", consolidated_probe_analysis()),
     ]
 
     for analysis_type, document in documents:
@@ -315,6 +393,32 @@ def test_reported_model_is_not_part_of_identity_and_results_can_coexist() -> Non
     assert persisted_changed.document == changed_reported_model.model_dump(
         mode="json"
     )
+
+
+def test_consolidated_selections_with_different_sources_can_coexist() -> None:
+    repository = ProbeAnalysisRepository(connect_factory())
+    original = consolidated_probe_analysis()
+    original_id = repository.save("consolidated_probe", original)
+    changed_source = original.sources.recommendation.model_copy(
+        update={
+            "analysis_id": UUID("99999999-9999-9999-9999-999999999999"),
+            "document_sha256": "9" * 64,
+        }
+    )
+    variant = original.model_copy(
+        update={
+            "sources": original.sources.model_copy(
+                update={"recommendation": changed_source}
+            )
+        }
+    )
+
+    variant_id = repository.save("consolidated_probe", variant)
+
+    assert variant_id != original_id
+    persisted = repository.find(variant_id)
+    assert persisted is not None
+    assert persisted.document == variant.model_dump(mode="json")
 
 
 def test_repository_rejects_mismatched_analysis_type_without_database() -> None:

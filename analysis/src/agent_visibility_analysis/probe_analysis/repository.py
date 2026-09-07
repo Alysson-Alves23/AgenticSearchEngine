@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 
 from agent_visibility_analysis.probe_analysis.model import (
     CitationAttributionAnalysis,
+    ConsolidatedProbeAnalysis,
     PerceptionAnalysis,
     ProbeAnalysis,
     RankingAnalysis,
@@ -25,6 +26,7 @@ AnalysisDocument: TypeAlias = (
     | PerceptionAnalysis
     | RankingAnalysis
     | CitationAttributionAnalysis
+    | ConsolidatedProbeAnalysis
 )
 
 
