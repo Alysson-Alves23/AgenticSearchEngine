@@ -164,6 +164,10 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
                 ("entity_id", str(SALESFORCE_ID)),
             ],
         )
+        evidence = client.get(
+            f"/api/v1/metric-snapshots/{snapshot_id}/evidence",
+            params={"entity_id": str(SALESFORCE_ID), "limit": 100},
+        )
 
     assert response.status_code == 200
     assert response.json()["query"] == "Qual CRM devo escolher?"
@@ -187,3 +191,12 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
     assert comparison.json()["direct_ranking_observations"][0][
         "ahead_entity_id"
     ] == str(SALESFORCE_ID)
+    assert evidence.status_code == 200
+    assert {
+        item["evidence_type"] for item in evidence.json()["items"]
+    } == {
+        "recommendation",
+        "ranking",
+        "ranking_relation",
+        "citation",
+    }

@@ -25,6 +25,7 @@ from agent_visibility_analysis.api.dependencies import get_database
 from agent_visibility_analysis.api.errors import (
     ApiError,
     handle_api_error,
+    handle_evidence_scope_too_large,
     handle_http_error,
     handle_invalid_comparison_selection,
     handle_invalid_cursor,
@@ -34,6 +35,11 @@ from agent_visibility_analysis.api.errors import (
     handle_snapshot_run_not_found,
     handle_unexpected_error,
     handle_validation_error,
+)
+from agent_visibility_analysis.api.evidence_router import router as evidence_router
+from agent_visibility_analysis.api.evidence_service import (
+    DashboardEvidenceService,
+    EvidenceScopeTooLargeError,
 )
 from agent_visibility_analysis.api.logging import configure_logging
 from agent_visibility_analysis.api.models import HealthResponse
@@ -67,6 +73,7 @@ def create_app(
     run_service: DashboardRunService | None = None,
     overview_service: DashboardOverviewService | None = None,
     brand_service: DashboardBrandService | None = None,
+    evidence_service: DashboardEvidenceService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
@@ -82,6 +89,10 @@ def create_app(
         resolved_snapshot_service
     )
     resolved_brand_service = brand_service or DashboardBrandService(
+        resolved_snapshot_service,
+        resolved_run_service,
+    )
+    resolved_evidence_service = evidence_service or DashboardEvidenceService(
         resolved_snapshot_service,
         resolved_run_service,
     )
@@ -106,6 +117,7 @@ def create_app(
     application.state.run_service = resolved_run_service
     application.state.overview_service = resolved_overview_service
     application.state.brand_service = resolved_brand_service
+    application.state.evidence_service = resolved_evidence_service
     application.state.logger = logger
 
     application.add_middleware(
@@ -142,6 +154,10 @@ def create_app(
     application.add_exception_handler(
         InvalidComparisonSelectionError,
         handle_invalid_comparison_selection,
+    )
+    application.add_exception_handler(
+        EvidenceScopeTooLargeError,
+        handle_evidence_scope_too_large,
     )
     application.add_exception_handler(Exception, handle_unexpected_error)
 
@@ -202,6 +218,7 @@ def create_app(
     application.include_router(run_router)
     application.include_router(overview_router)
     application.include_router(brand_router)
+    application.include_router(evidence_router)
 
     return application
 

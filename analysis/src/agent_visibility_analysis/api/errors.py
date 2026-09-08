@@ -179,9 +179,23 @@ async def handle_invalid_comparison_selection(
     )
 
 
+async def handle_evidence_scope_too_large(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del exc
+    return error_response(
+        status_code=413,
+        code="evidence_scope_too_large",
+        message="Evidence scope exceeds the bounded v1 projection limits",
+        request_id=request_id(request),
+    )
+
+
 __all__ = [
     "ApiError",
     "handle_api_error",
+    "handle_evidence_scope_too_large",
     "handle_http_error",
     "handle_invalid_comparison_selection",
     "handle_invalid_cursor",

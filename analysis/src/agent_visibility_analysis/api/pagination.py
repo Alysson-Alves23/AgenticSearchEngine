@@ -23,6 +23,15 @@ class RunCursor:
     run_id: UUID
 
 
+@dataclass(frozen=True)
+class EvidenceCursor:
+    snapshot_id: UUID
+    created_at: datetime
+    run_id: UUID
+    item_key: str
+    filter_sha256: str
+
+
 def encode_snapshot_cursor(cursor: SnapshotCursor) -> str:
     payload = json.dumps(
         {
@@ -69,6 +78,54 @@ def decode_run_cursor(value: str) -> RunCursor:
     except (TypeError, ValueError) as exc:
         raise InvalidCursorError("The pagination cursor is invalid") from exc
     return RunCursor(created_at=created_at, run_id=run_id)
+
+
+def encode_evidence_cursor(cursor: EvidenceCursor) -> str:
+    payload = json.dumps(
+        {
+            "snapshot_id": str(cursor.snapshot_id),
+            "created_at": cursor.created_at.isoformat(),
+            "run_id": str(cursor.run_id),
+            "item_key": cursor.item_key,
+            "filter_sha256": cursor.filter_sha256,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode()
+    return base64.urlsafe_b64encode(payload).rstrip(b"=").decode()
+
+
+def decode_evidence_cursor(value: str) -> EvidenceCursor:
+    payload = _decode_cursor(
+        value,
+        {
+            "snapshot_id",
+            "created_at",
+            "run_id",
+            "item_key",
+            "filter_sha256",
+        },
+    )
+    try:
+        created_at = datetime.fromisoformat(payload["created_at"])
+        if created_at.tzinfo is None:
+            raise ValueError("cursor timestamp must include a timezone")
+        snapshot_id = UUID(payload["snapshot_id"])
+        run_id = UUID(payload["run_id"])
+        item_key = payload["item_key"]
+        filter_sha256 = payload["filter_sha256"]
+        if not item_key or len(filter_sha256) != 64:
+            raise ValueError("cursor identity is invalid")
+        bytes.fromhex(filter_sha256)
+    except (TypeError, ValueError) as exc:
+        raise InvalidCursorError("The pagination cursor is invalid") from exc
+    return EvidenceCursor(
+        snapshot_id=snapshot_id,
+        created_at=created_at,
+        run_id=run_id,
+        item_key=item_key,
+        filter_sha256=filter_sha256,
+    )
 
 
 def _decode_cursor(value: str, expected_fields: set[str]) -> dict[str, str]:

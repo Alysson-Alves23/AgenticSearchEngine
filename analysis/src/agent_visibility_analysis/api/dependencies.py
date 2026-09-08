@@ -6,6 +6,9 @@ from fastapi import Request
 
 from agent_visibility_analysis.api.brand_service import DashboardBrandService
 from agent_visibility_analysis.api.database import Database
+from agent_visibility_analysis.api.evidence_service import (
+    DashboardEvidenceService,
+)
 from agent_visibility_analysis.api.overview_service import (
     DashboardOverviewService,
 )
@@ -40,3 +43,10 @@ def get_overview_service(request: Request) -> DashboardOverviewService:
 
 def get_brand_service(request: Request) -> DashboardBrandService:
     return cast(DashboardBrandService, request.app.state.brand_service)
+
+
+def get_evidence_service(request: Request) -> DashboardEvidenceService:
+    return cast(
+        DashboardEvidenceService,
+        request.app.state.evidence_service,
+    )

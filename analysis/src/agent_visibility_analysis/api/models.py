@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from agent_visibility_analysis.api.evidence_types import EvidenceType
 from agent_visibility_analysis.metrics.model import (
     EntityVisibilityMetrics,
     MetricCoverage,
@@ -216,6 +217,39 @@ class AnalysisComponentProvenanceResponse(BaseModel):
     requested_model: str | None
     reported_model: str | None
     prompt_version: str | None
+
+
+class EvidenceItemResponse(BaseModel):
+    run_id: UUID
+    entity_id: UUID | None
+    entity_ids: list[UUID]
+    evidence_type: EvidenceType
+    start: int | None
+    end: int | None
+    text: str | None
+    language: str
+    provider: str
+    surface: str
+    requested_model: str
+    reported_model: str | None
+    consolidated_analysis: AnalysisComponentReference
+    source_provenance: AnalysisComponentProvenanceResponse
+    recommendation_decision: RecommendationDecision | None
+    recommendation_strength: RecommendationStrength | None
+    polarity: PerceptionPolarity | None
+    position: int | None
+    ahead_entity_id: UUID | None
+    behind_entity_id: UUID | None
+    support_index: int | None
+    source_indices: list[int]
+    sources: list[CitationSourceObservation]
+    localization_status: CitationSupportLocalizationStatus | None
+
+
+class EvidenceHistoryResponse(BaseModel):
+    snapshot_id: UUID
+    items: list[EvidenceItemResponse]
+    next_cursor: str | None = None
 
 
 class RunComponentProvenanceResponse(BaseModel):
