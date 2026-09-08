@@ -34,5 +34,48 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  analysis-migrate:
+    profiles: [app, analysis]
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    command: ["python", "-m", "agent_visibility_analysis.deployment", "migrate"]
+    environment:
+      ANALYSIS_MIGRATION_DATABASE_URL: postgresql://${DB_USERNAME:-capture}:${DB_PASSWORD:-capture_local}@postgres:5432/${DB_NAME:-agent_visibility}
+      ANALYSIS_RUNTIME_USER: ${ANALYSIS_RUNTIME_USER:-analysis_runtime}
+      ANALYSIS_RUNTIME_PASSWORD: ${ANALYSIS_RUNTIME_PASSWORD:-analysis_runtime_local}
+      ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS: ${ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS:-60}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+  analysis-api:
+    profiles: [app, analysis]
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    init: true
+    environment:
+      ANALYSIS_DATABASE_URL: postgresql://${ANALYSIS_RUNTIME_USER:-analysis_runtime}:${ANALYSIS_RUNTIME_PASSWORD:-analysis_runtime_local}@postgres:5432/${DB_NAME:-agent_visibility}
+      ALLEAD_ENGINE_API_HOST: 0.0.0.0
+      ALLEAD_ENGINE_API_PORT: 8090
+      ALLEAD_ENGINE_CORS_ORIGINS: ${ALLEAD_ENGINE_CORS_ORIGINS:-http://localhost:3000}
+      ANALYSIS_DATABASE_POOL_MIN_SIZE: ${ANALYSIS_DATABASE_POOL_MIN_SIZE:-1}
+      ANALYSIS_DATABASE_POOL_MAX_SIZE: ${ANALYSIS_DATABASE_POOL_MAX_SIZE:-10}
+      ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS: ${ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS:-5}
+    ports:
+      - "127.0.0.1:${ALLEAD_ENGINE_API_PORT:-8090}:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      analysis-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-m", "agent_visibility_analysis.api.healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 6
+    restart: unless-stopped
 volumes:
   postgres_data:

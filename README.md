@@ -44,11 +44,17 @@ Importe `contracts/postman-gemini-collection.json` para Gemini ou `contracts/pos
 ```powershell
 # Capture em container: libere a porta 8085 se estiver executando pela IDE
 docker compose --env-file .env -f infra/docker-compose.yml --profile app up -d --build
-# Somente construir a base Python, ainda sem serviço de análise
+# Construir somente a imagem da Analysis API
 docker build -f analysis/Dockerfile -t agent-visibility-analysis .
+# Subir PostgreSQL, migration one-shot e Analysis API interna
+docker compose --env-file .env -f infra/docker-compose.yml `
+  --profile analysis up -d --build --wait
 ```
 
-Os dois Dockerfiles usam a raiz do repositório como contexto de build. O serviço `analysis` ainda não é iniciado pelo Compose.
+Os dois Dockerfiles usam a raiz do repositório como contexto de build. A
+Analysis API fica em `http://127.0.0.1:8090`; migrations e grants são executados
+pelo serviço one-shot `analysis-migrate`, nunca durante o startup da API. Veja
+[docs/analysis-api-deployment.md](docs/analysis-api-deployment.md).
 
 ## Base Python
 

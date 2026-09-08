@@ -1,11 +1,15 @@
 FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY analysis/pyproject.toml analysis/requirements.txt ./
+COPY analysis/pyproject.toml ./
 COPY analysis/src/ src/
 COPY analysis/alembic.ini ./
 COPY analysis/migrations/ migrations/
-RUN python -m pip install --no-cache-dir -r requirements.txt \
-    && python -m pip install --no-cache-dir .
+COPY analysis/sql/ sql/
+RUN python -m pip install --no-cache-dir .
 USER 10001:10001
-# O módulo ainda não tem serviço ou CLI. A imagem disponibiliza o pacote Python.
-CMD ["python"]
+EXPOSE 8090
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
+    CMD ["python", "-m", "agent_visibility_analysis.api.healthcheck"]
+CMD ["python", "-m", "agent_visibility_analysis.api"]
