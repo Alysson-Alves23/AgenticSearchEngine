@@ -56,6 +56,27 @@ class MetricSnapshotDetailResponse(MetricSnapshotListItem):
     entities: list[EntityVisibilityMetrics]
 
 
+class OverviewSnapshotMetadata(BaseModel):
+    id: UUID
+    created_at: datetime
+    metric_set: str
+    schema_version: str
+    calculator: str
+    calculator_version: str
+    scope_sha256: str
+    document_sha256: str
+
+
+class OverviewEntityMetricSummary(EntityVisibilityMetrics):
+    canonical_name: str
+
+
+class DashboardOverviewResponse(BaseModel):
+    snapshot: OverviewSnapshotMetadata
+    coverage: MetricCoverage
+    entities: list[OverviewEntityMetricSummary]
+
+
 class SnapshotRunListItem(BaseModel):
     run_id: UUID
     consolidated_analysis_id: UUID

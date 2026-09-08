@@ -29,6 +29,10 @@ from agent_visibility_analysis.api.errors import (
 )
 from agent_visibility_analysis.api.logging import configure_logging
 from agent_visibility_analysis.api.models import HealthResponse
+from agent_visibility_analysis.api.overview_router import router as overview_router
+from agent_visibility_analysis.api.overview_service import (
+    DashboardOverviewService,
+)
 from agent_visibility_analysis.api.pagination import InvalidCursorError
 from agent_visibility_analysis.api.read_repository import DashboardReadRepository
 from agent_visibility_analysis.api.run_router import router as run_router
@@ -53,6 +57,7 @@ def create_app(
     database: Database | None = None,
     snapshot_service: DashboardSnapshotService | None = None,
     run_service: DashboardRunService | None = None,
+    overview_service: DashboardOverviewService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
@@ -63,6 +68,9 @@ def create_app(
     resolved_run_service = run_service or DashboardRunService(
         resolved_snapshot_service,
         read_repository,
+    )
+    resolved_overview_service = overview_service or DashboardOverviewService(
+        resolved_snapshot_service
     )
     logger = configure_logging()
 
@@ -83,6 +91,7 @@ def create_app(
     application.state.database = resolved_database
     application.state.snapshot_service = resolved_snapshot_service
     application.state.run_service = resolved_run_service
+    application.state.overview_service = resolved_overview_service
     application.state.logger = logger
 
     application.add_middleware(
@@ -169,6 +178,7 @@ def create_app(
 
     application.include_router(snapshot_router)
     application.include_router(run_router)
+    application.include_router(overview_router)
 
     return application
 
