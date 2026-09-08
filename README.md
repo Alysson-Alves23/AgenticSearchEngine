@@ -54,7 +54,10 @@ docker compose --env-file .env -f infra/docker-compose.yml `
 Os dois Dockerfiles usam a raiz do repositório como contexto de build. A
 Analysis API fica em `http://127.0.0.1:8090`; migrations e grants são executados
 pelo serviço one-shot `analysis-migrate`, nunca durante o startup da API. Veja
-[docs/analysis-api-deployment.md](docs/analysis-api-deployment.md).
+[docs/analysis-api.md](docs/analysis-api.md) para o contrato HTTP e o guia
+operacional completo, e
+[docs/analysis-api-deployment.md](docs/analysis-api-deployment.md) para o resumo
+de implantação.
 
 ## Base Python
 

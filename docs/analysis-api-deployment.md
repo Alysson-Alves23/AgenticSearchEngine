@@ -4,6 +4,10 @@ The Analysis API is an internal, read-only HTTP projection over explicit
 `MetricSnapshot` documents. It does not run provider calls or semantic
 analysis during a request.
 
+For the complete endpoint contract, pagination rules, curl examples,
+environment reference, rollback procedure, and troubleshooting guide, see
+[analysis-api.md](analysis-api.md).
+
 ## Security boundary
 
 The v1 API has no authentication, organization authorization, or tenant
