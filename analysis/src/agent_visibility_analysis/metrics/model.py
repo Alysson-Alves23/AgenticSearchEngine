@@ -43,6 +43,12 @@ class MetricValue(BaseModel):
             raise ValueError("Metric value must be null when denominator is zero")
         if self.denominator > 0 and self.value is None:
             raise ValueError("Metric value is required when denominator is nonzero")
+        if self.denominator > 0 and self.value != (
+            self.numerator / self.denominator
+        ):
+            raise ValueError(
+                "Metric value must equal numerator divided by denominator"
+            )
         return self
 
 
@@ -65,6 +71,13 @@ class CompetitiveWinRate(BaseModel):
         if self.comparisons > 0 and self.value is None:
             raise ValueError(
                 "Competitive win rate value is required with comparisons"
+            )
+        if self.comparisons > 0 and self.value != (
+            self.wins / self.comparisons
+        ):
+            raise ValueError(
+                "Competitive win rate value must equal wins divided by "
+                "comparisons"
             )
         return self
 
@@ -146,6 +159,23 @@ class MetricSnapshot(BaseModel):
         if len(ids) != len(set(ids)):
             raise ValueError(
                 "MetricSnapshot must not contain duplicate consolidated IDs"
+            )
+        if any(
+            source.analysis_type != "consolidated_probe"
+            for source in self.consolidated_analyses
+        ):
+            raise ValueError(
+                "MetricSnapshot sources must be consolidated_probe analyses"
+            )
+        expected_scope_sha256 = scope_sha256(
+            self.consolidated_analyses,
+            calculator=self.calculator,
+            calculator_version=self.calculator_version,
+            schema_version=self.schema_version,
+        )
+        if self.scope_sha256 != expected_scope_sha256:
+            raise ValueError(
+                "MetricSnapshot scope_sha256 does not match its identity"
             )
         return self
 

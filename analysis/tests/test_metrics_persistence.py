@@ -12,6 +12,7 @@ from agent_visibility_analysis.metrics.model import (
     MetricCoverage,
     MetricExclusions,
     MetricSnapshot,
+    scope_sha256,
 )
 from agent_visibility_analysis.metrics.repository import (
     MetricSnapshotRepository,
@@ -38,19 +39,25 @@ def connect_factory():
 
 
 def snapshot(scope_suffix: str = "1") -> MetricSnapshot:
+    references = [
+        AnalysisComponentReference(
+            analysis_id=UUID("11111111-1111-1111-1111-111111111111"),
+            analysis_type="consolidated_probe",
+            document_sha256=scope_suffix * 64,
+        )
+    ]
     return MetricSnapshot(
         metric_set="visibility",
         schema_version="1.0",
         calculator="visibility-metrics",
         calculator_version="1.0.0",
-        scope_sha256=scope_suffix * 64,
-        consolidated_analyses=[
-            AnalysisComponentReference(
-                analysis_id=UUID("11111111-1111-1111-1111-111111111111"),
-                analysis_type="consolidated_probe",
-                document_sha256="2" * 64,
-            )
-        ],
+        scope_sha256=scope_sha256(
+            references,
+            calculator="visibility-metrics",
+            calculator_version="1.0.0",
+            schema_version="1.0",
+        ),
+        consolidated_analyses=references,
         coverage=MetricCoverage(
             selected_probe_count=1,
             eligible_probe_count=1,

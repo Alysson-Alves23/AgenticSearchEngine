@@ -12,8 +12,14 @@ from agent_visibility_analysis.metrics.calculator import (
     MetricsCalculator,
 )
 from agent_visibility_analysis.metrics.model import (
+    CompetitiveWinRate,
+    MetricCoverage,
+    MetricExclusions,
     MetricScope,
+    MetricSnapshot,
+    MetricValue,
     canonical_document_sha256,
+    scope_sha256,
 )
 from agent_visibility_analysis.metrics.service import (
     MetricSourceInvalid,
@@ -475,6 +481,49 @@ def test_metric_scope_rejects_duplicate_ids_and_scope_order_is_irrelevant() -> N
 
     assert forward.scope_sha256 == reverse.scope_sha256
     assert forward.model_dump(mode="json") == reverse.model_dump(mode="json")
+
+
+def test_metric_values_must_match_their_formulas() -> None:
+    with pytest.raises(ValueError, match="numerator divided"):
+        MetricValue(numerator=1, denominator=2, value=0.99)
+
+    with pytest.raises(ValueError, match="wins divided"):
+        CompetitiveWinRate(wins=1, losses=1, comparisons=2, value=0.99)
+
+
+def test_metric_snapshot_scope_hash_must_match_its_identity() -> None:
+    references = [
+        AnalysisComponentReference(
+            analysis_id=_uuid(4810),
+            analysis_type="consolidated_probe",
+            document_sha256="a" * 64,
+        )
+    ]
+    valid_scope_hash = scope_sha256(
+        references,
+        calculator="visibility-metrics",
+        calculator_version="1.0.0",
+        schema_version="1.0",
+    )
+    payload = MetricSnapshot(
+        metric_set="visibility",
+        schema_version="1.0",
+        calculator="visibility-metrics",
+        calculator_version="1.0.0",
+        scope_sha256=valid_scope_hash,
+        consolidated_analyses=references,
+        coverage=MetricCoverage(
+            selected_probe_count=0,
+            eligible_probe_count=0,
+            excluded_probe_count=0,
+            exclusions=MetricExclusions(),
+        ),
+        entities=[],
+    ).model_dump(mode="json")
+    payload["scope_sha256"] = "b" * 64
+
+    with pytest.raises(ValueError, match="scope_sha256"):
+        MetricSnapshot.model_validate(payload)
 
 
 def test_same_run_with_two_consolidated_versions_is_rejected() -> None:
