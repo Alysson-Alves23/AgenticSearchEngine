@@ -6,7 +6,6 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-
 config = context.config
 
 if config.config_file_name is not None:
@@ -18,6 +17,22 @@ database_url = os.environ.get("ANALYSIS_DATABASE_URL") or os.environ.get(
 if not database_url:
     raise RuntimeError(
         "Set ANALYSIS_DATABASE_URL or DATABASE_URL before running Alembic"
+    )
+
+# The project installs psycopg 3, while SQLAlchemy's bare PostgreSQL URL still
+# selects the legacy psycopg2 driver. Keep ordinary deployment URLs usable and
+# make the installed driver explicit at the Alembic boundary.
+if database_url.startswith("postgresql://"):
+    database_url = database_url.replace(
+        "postgresql://",
+        "postgresql+psycopg://",
+        1,
+    )
+elif database_url.startswith("postgres://"):
+    database_url = database_url.replace(
+        "postgres://",
+        "postgresql+psycopg://",
+        1,
     )
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
