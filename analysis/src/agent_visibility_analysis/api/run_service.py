@@ -209,6 +209,27 @@ class DashboardRunService:
             atomic=atomic,
         )
 
+    def load_scope_details(
+        self,
+        scope: DashboardSnapshotScope,
+    ) -> tuple[SnapshotRunDetail, ...]:
+        """Load and validate every run with three batch repository reads."""
+
+        contexts = self._load_contexts(scope, scope.consolidated)
+        atomic_by_context = self._load_many_atomic(contexts)
+        details: list[SnapshotRunDetail] = []
+        for context, atomic in zip(contexts, atomic_by_context, strict=True):
+            self._validate_consolidated_projection(context, atomic)
+            self._validate_evidence_spans(context, atomic)
+            details.append(
+                SnapshotRunDetail(
+                    snapshot_id=scope.snapshot.persisted.id,
+                    context=context,
+                    atomic=atomic,
+                )
+            )
+        return tuple(details)
+
     def _load_contexts(
         self,
         scope: DashboardSnapshotScope,
@@ -332,29 +353,49 @@ class DashboardRunService:
         self,
         context: SnapshotRunContext,
     ) -> ValidatedAtomicAnalyses:
-        sources = context.consolidated.document.sources
-        references = (
-            sources.entity_mention,
-            sources.recommendation,
-            sources.perception,
-            sources.ranking,
-            sources.citation_attribution,
-        )
-        expected_ids = [reference.analysis_id for reference in references]
-        if len(set(expected_ids)) != len(expected_ids):
-            raise ReadModelIntegrityError(
-                "Consolidated sources contain duplicate atomic analysis IDs"
-            )
+        return self._load_many_atomic((context,))[0]
+
+    def _load_many_atomic(
+        self,
+        contexts: tuple[SnapshotRunContext, ...],
+    ) -> tuple[ValidatedAtomicAnalyses, ...]:
+        expected_ids: list[UUID] = []
+        for context in contexts:
+            sources = context.consolidated.document.sources
+            context_ids = [
+                sources.entity_mention.analysis_id,
+                sources.recommendation.analysis_id,
+                sources.perception.analysis_id,
+                sources.ranking.analysis_id,
+                sources.citation_attribution.analysis_id,
+            ]
+            if len(set(context_ids)) != len(context_ids):
+                raise ReadModelIntegrityError(
+                    "Consolidated sources contain duplicate atomic analysis IDs"
+                )
+            expected_ids.extend(context_ids)
+        unique_ids = list(dict.fromkeys(expected_ids))
         try:
-            persisted_by_id = self._repository.find_many_analyses(expected_ids)
+            persisted_by_id = self._repository.find_many_analyses(unique_ids)
         except ReadRepositoryDataError as exc:
             raise ReadModelIntegrityError(
                 "Atomic analysis storage row is invalid"
             ) from exc
-        if set(persisted_by_id) != set(expected_ids):
+        if set(persisted_by_id) != set(unique_ids):
             raise ReadModelIntegrityError(
                 "Consolidated source is missing an exact atomic analysis"
             )
+        return tuple(
+            self._atomic_from_rows(context, persisted_by_id)
+            for context in contexts
+        )
+
+    def _atomic_from_rows(
+        self,
+        context: SnapshotRunContext,
+        persisted_by_id: dict[UUID, PersistedProbeAnalysis],
+    ) -> ValidatedAtomicAnalyses:
+        sources = context.consolidated.document.sources
         mention = cast(
             ProbeAnalysis,
             self._validate_atomic(

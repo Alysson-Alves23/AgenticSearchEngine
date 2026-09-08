@@ -154,12 +154,39 @@ async def handle_snapshot_run_not_found(
     )
 
 
+async def handle_snapshot_entity_not_found(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del exc
+    return error_response(
+        status_code=404,
+        code="snapshot_entity_not_found",
+        message="Entity was not found in the metric snapshot",
+        request_id=request_id(request),
+    )
+
+
+async def handle_invalid_comparison_selection(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    return error_response(
+        status_code=400,
+        code="invalid_comparison_selection",
+        message=str(exc),
+        request_id=request_id(request),
+    )
+
+
 __all__ = [
     "ApiError",
     "handle_api_error",
     "handle_http_error",
+    "handle_invalid_comparison_selection",
     "handle_invalid_cursor",
     "handle_read_model_integrity_error",
+    "handle_snapshot_entity_not_found",
     "handle_snapshot_not_found",
     "handle_snapshot_run_not_found",
     "handle_unexpected_error",

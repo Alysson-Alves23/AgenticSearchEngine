@@ -13,6 +13,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHttpException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from agent_visibility_analysis.api.brand_router import router as brand_router
+from agent_visibility_analysis.api.brand_service import (
+    DashboardBrandService,
+    InvalidComparisonSelectionError,
+    SnapshotEntityNotFoundError,
+)
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.api.database import Database, build_database
 from agent_visibility_analysis.api.dependencies import get_database
@@ -20,8 +26,10 @@ from agent_visibility_analysis.api.errors import (
     ApiError,
     handle_api_error,
     handle_http_error,
+    handle_invalid_comparison_selection,
     handle_invalid_cursor,
     handle_read_model_integrity_error,
+    handle_snapshot_entity_not_found,
     handle_snapshot_not_found,
     handle_snapshot_run_not_found,
     handle_unexpected_error,
@@ -58,6 +66,7 @@ def create_app(
     snapshot_service: DashboardSnapshotService | None = None,
     run_service: DashboardRunService | None = None,
     overview_service: DashboardOverviewService | None = None,
+    brand_service: DashboardBrandService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
@@ -71,6 +80,10 @@ def create_app(
     )
     resolved_overview_service = overview_service or DashboardOverviewService(
         resolved_snapshot_service
+    )
+    resolved_brand_service = brand_service or DashboardBrandService(
+        resolved_snapshot_service,
+        resolved_run_service,
     )
     logger = configure_logging()
 
@@ -92,6 +105,7 @@ def create_app(
     application.state.snapshot_service = resolved_snapshot_service
     application.state.run_service = resolved_run_service
     application.state.overview_service = resolved_overview_service
+    application.state.brand_service = resolved_brand_service
     application.state.logger = logger
 
     application.add_middleware(
@@ -120,6 +134,14 @@ def create_app(
     application.add_exception_handler(
         SnapshotRunNotFoundError,
         handle_snapshot_run_not_found,
+    )
+    application.add_exception_handler(
+        SnapshotEntityNotFoundError,
+        handle_snapshot_entity_not_found,
+    )
+    application.add_exception_handler(
+        InvalidComparisonSelectionError,
+        handle_invalid_comparison_selection,
     )
     application.add_exception_handler(Exception, handle_unexpected_error)
 
@@ -179,6 +201,7 @@ def create_app(
     application.include_router(snapshot_router)
     application.include_router(run_router)
     application.include_router(overview_router)
+    application.include_router(brand_router)
 
     return application
 

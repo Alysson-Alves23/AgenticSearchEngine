@@ -6,7 +6,12 @@ from uuid import UUID
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from run_api_test_data import RESPONSE_TEXT, run_fixture
+from run_api_test_data import (
+    HUBSPOT_ID,
+    RESPONSE_TEXT,
+    SALESFORCE_ID,
+    run_fixture,
+)
 
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
@@ -146,6 +151,19 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
         response = client.get(
             f"/api/v1/metric-snapshots/{snapshot_id}/runs/{run_id}"
         )
+        brands = client.get(
+            f"/api/v1/metric-snapshots/{snapshot_id}/brands"
+        )
+        brand_detail = client.get(
+            f"/api/v1/metric-snapshots/{snapshot_id}/brands/{SALESFORCE_ID}"
+        )
+        comparison = client.get(
+            f"/api/v1/metric-snapshots/{snapshot_id}/comparisons",
+            params=[
+                ("entity_id", str(HUBSPOT_ID)),
+                ("entity_id", str(SALESFORCE_ID)),
+            ],
+        )
 
     assert response.status_code == 200
     assert response.json()["query"] == "Qual CRM devo escolher?"
@@ -156,3 +174,16 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
     assert response.json()["component_provenance"]["ranking"][
         "analysis_id"
     ] == str(atomic_ids["ranking"])
+    assert brands.status_code == 200
+    assert {item["canonical_name"] for item in brands.json()["items"]} == {
+        "HubSpot",
+        "Salesforce",
+    }
+    assert brand_detail.status_code == 200
+    assert brand_detail.json()["recommendation_examples"][0][
+        "source_analysis"
+    ]["analysis_id"] == str(atomic_ids["recommendation"])
+    assert comparison.status_code == 200
+    assert comparison.json()["direct_ranking_observations"][0][
+        "ahead_entity_id"
+    ] == str(SALESFORCE_ID)

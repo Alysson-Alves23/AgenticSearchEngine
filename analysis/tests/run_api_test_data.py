@@ -54,6 +54,7 @@ from agent_visibility_analysis.probe_analysis.repository import (
 
 HUBSPOT_ID = uuid_from_int(70_001)
 SALESFORCE_ID = uuid_from_int(70_002)
+PIPEDRIVE_ID = uuid_from_int(70_003)
 RESPONSE_TEXT = (
     "HubSpot é popular, mas para este cenário eu escolheria Salesforce."
 )
@@ -111,6 +112,7 @@ def run_fixture(
     query: str = "Qual CRM devo escolher?",
     run_id_override: UUID | None = None,
     normalization_id_override: UUID | None = None,
+    include_pipedrive: bool = False,
 ) -> RunFixture:
     run_id = run_id_override or uuid_from_int(run_number)
     normalization_id = normalization_id_override or uuid_from_int(
@@ -237,6 +239,36 @@ def run_fixture(
             ),
         ),
     ]
+    if include_pipedrive:
+        mentions.append(
+            EntityMention(
+                entity_id=PIPEDRIVE_ID,
+                canonical_name="Pipedrive",
+                mentioned=False,
+                mentions=[],
+            )
+        )
+        recommendations.append(
+            EntityRecommendation(
+                entity_id=PIPEDRIVE_ID,
+                decision=RecommendationDecision.NEUTRAL,
+                strength=RecommendationStrength.NONE,
+                explicitly_recommended=False,
+                explicitly_discouraged=False,
+                evidence=[],
+            )
+        )
+        perceptions.append(
+            EntityPerception(entity_id=PIPEDRIVE_ID, perceptions=[])
+        )
+        rankings.append(
+            EntityRanking(
+                entity_id=PIPEDRIVE_ID,
+                position=None,
+                explicitly_ranked=False,
+                evidence=[],
+            )
+        )
     relations = (
         [
             RankingRelation(

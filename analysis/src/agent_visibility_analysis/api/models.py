@@ -21,12 +21,18 @@ from agent_visibility_analysis.probe_analysis.model import (
     AnalysisComponentReference,
     CitationSourceObservation,
     CitationSupportAttribution,
+    CitationSupportLocalizationStatus,
     ConsolidatedEntityObservation,
     EntityMention,
     EntityPerception,
     EntityRanking,
     EntityRecommendation,
+    PerceptionPolarity,
+    RankingEvidence,
     RankingRelation,
+    RecommendationDecision,
+    RecommendationEvidence,
+    RecommendationStrength,
 )
 
 
@@ -75,6 +81,83 @@ class DashboardOverviewResponse(BaseModel):
     snapshot: OverviewSnapshotMetadata
     coverage: MetricCoverage
     entities: list[OverviewEntityMetricSummary]
+
+
+class BrandListResponse(BaseModel):
+    snapshot_id: UUID
+    items: list[OverviewEntityMetricSummary]
+
+
+class AnalysisEvidenceTrace(BaseModel):
+    run_id: UUID
+    consolidated_analysis: AnalysisComponentReference
+    source_analysis: AnalysisComponentReference
+
+
+class BrandRunOccurrence(AnalysisEvidenceTrace):
+    normalization_id: UUID | None
+    normalization_status: str
+    mentioned: bool
+    recommendation_decision: RecommendationDecision
+    ranking_position: int | None
+    citation_support_count: int
+
+
+class BrandRecommendationExample(AnalysisEvidenceTrace):
+    decision: RecommendationDecision
+    strength: RecommendationStrength
+    evidence: RecommendationEvidence
+
+
+class BrandPerceptionObservation(AnalysisEvidenceTrace):
+    polarity: PerceptionPolarity
+    start: int
+    end: int
+    text: str
+
+
+class BrandRankingObservation(AnalysisEvidenceTrace):
+    position: int
+    evidence: list[RankingEvidence]
+
+
+class BrandRankingRelationObservation(AnalysisEvidenceTrace):
+    ahead_entity_id: UUID
+    behind_entity_id: UUID
+    evidence: list[RankingEvidence]
+
+
+class BrandCitationSupportObservation(AnalysisEvidenceTrace):
+    support_index: int
+    source_indices: list[int]
+    sources: list[CitationSourceObservation]
+    localization_status: CitationSupportLocalizationStatus
+    start: int | None
+    end: int | None
+    text: str | None
+
+
+class BrandDetailResponse(BaseModel):
+    snapshot_id: UUID
+    brand: OverviewEntityMetricSummary
+    run_occurrences: list[BrandRunOccurrence]
+    recommendation_examples: list[BrandRecommendationExample]
+    perception_observations: list[BrandPerceptionObservation]
+    ranking_observations: list[BrandRankingObservation]
+    ranking_relations: list[BrandRankingRelationObservation]
+    citation_support_observations: list[BrandCitationSupportObservation]
+
+
+class ComparisonRankingObservation(AnalysisEvidenceTrace):
+    ahead_entity_id: UUID
+    behind_entity_id: UUID
+    evidence: list[RankingEvidence]
+
+
+class BrandComparisonResponse(BaseModel):
+    snapshot_id: UUID
+    entities: list[OverviewEntityMetricSummary]
+    direct_ranking_observations: list[ComparisonRankingObservation]
 
 
 class SnapshotRunListItem(BaseModel):
