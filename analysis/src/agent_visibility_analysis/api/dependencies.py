@@ -5,6 +5,7 @@ from typing import cast
 from fastapi import Request
 
 from agent_visibility_analysis.api.database import Database
+from agent_visibility_analysis.api.run_service import DashboardRunService
 from agent_visibility_analysis.api.snapshot_service import (
     DashboardSnapshotService,
 )
@@ -20,3 +21,7 @@ def get_request_id(request: Request) -> str:
 
 def get_snapshot_service(request: Request) -> DashboardSnapshotService:
     return cast(DashboardSnapshotService, request.app.state.snapshot_service)
+
+
+def get_run_service(request: Request) -> DashboardRunService:
+    return cast(DashboardRunService, request.app.state.run_service)

@@ -23,6 +23,7 @@ from agent_visibility_analysis.api.errors import (
     handle_invalid_cursor,
     handle_read_model_integrity_error,
     handle_snapshot_not_found,
+    handle_snapshot_run_not_found,
     handle_unexpected_error,
     handle_validation_error,
 )
@@ -30,6 +31,11 @@ from agent_visibility_analysis.api.logging import configure_logging
 from agent_visibility_analysis.api.models import HealthResponse
 from agent_visibility_analysis.api.pagination import InvalidCursorError
 from agent_visibility_analysis.api.read_repository import DashboardReadRepository
+from agent_visibility_analysis.api.run_router import router as run_router
+from agent_visibility_analysis.api.run_service import (
+    DashboardRunService,
+    SnapshotRunNotFoundError,
+)
 from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
 from agent_visibility_analysis.api.snapshot_service import (
     DashboardSnapshotService,
@@ -46,11 +52,17 @@ def create_app(
     settings: ApiSettings | None = None,
     database: Database | None = None,
     snapshot_service: DashboardSnapshotService | None = None,
+    run_service: DashboardRunService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
+    read_repository = DashboardReadRepository(resolved_database)
     resolved_snapshot_service = snapshot_service or DashboardSnapshotService(
-        DashboardReadRepository(resolved_database)
+        read_repository
+    )
+    resolved_run_service = run_service or DashboardRunService(
+        resolved_snapshot_service,
+        read_repository,
     )
     logger = configure_logging()
 
@@ -70,6 +82,7 @@ def create_app(
     application.state.settings = resolved_settings
     application.state.database = resolved_database
     application.state.snapshot_service = resolved_snapshot_service
+    application.state.run_service = resolved_run_service
     application.state.logger = logger
 
     application.add_middleware(
@@ -95,6 +108,10 @@ def create_app(
         handle_read_model_integrity_error,
     )
     application.add_exception_handler(InvalidCursorError, handle_invalid_cursor)
+    application.add_exception_handler(
+        SnapshotRunNotFoundError,
+        handle_snapshot_run_not_found,
+    )
     application.add_exception_handler(Exception, handle_unexpected_error)
 
     @application.middleware("http")
@@ -151,6 +168,7 @@ def create_app(
         return HealthResponse()
 
     application.include_router(snapshot_router)
+    application.include_router(run_router)
 
     return application
 

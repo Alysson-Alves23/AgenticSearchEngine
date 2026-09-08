@@ -141,6 +141,19 @@ async def handle_invalid_cursor(
     )
 
 
+async def handle_snapshot_run_not_found(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del exc
+    return error_response(
+        status_code=404,
+        code="snapshot_run_not_found",
+        message="Run was not found in the metric snapshot",
+        request_id=request_id(request),
+    )
+
+
 __all__ = [
     "ApiError",
     "handle_api_error",
@@ -148,6 +161,7 @@ __all__ = [
     "handle_invalid_cursor",
     "handle_read_model_integrity_error",
     "handle_snapshot_not_found",
+    "handle_snapshot_run_not_found",
     "handle_unexpected_error",
     "handle_validation_error",
 ]

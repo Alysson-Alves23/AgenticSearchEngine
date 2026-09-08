@@ -6,7 +6,9 @@ from uuid import UUID
 
 from agent_visibility_analysis.api.pagination import SnapshotCursor
 from agent_visibility_analysis.api.read_repository import (
+    CaptureRunRead,
     PersistedMetricSnapshotPage,
+    PersistedNormalizationRead,
 )
 from agent_visibility_analysis.metrics.calculator import (
     ConsolidatedMetricInput,
@@ -141,11 +143,22 @@ class MemoryDashboardReadRepository:
         self,
         snapshots: list[PersistedMetricSnapshot],
         analyses: list[PersistedProbeAnalysis],
+        normalizations: list[PersistedNormalizationRead] | None = None,
+        capture_runs: list[CaptureRunRead] | None = None,
     ) -> None:
         self.snapshots = {snapshot.id: snapshot for snapshot in snapshots}
         self.analyses = {analysis.id: analysis for analysis in analyses}
+        self.normalizations = {
+            normalization.id: normalization
+            for normalization in (normalizations or [])
+        }
+        self.capture_runs = {
+            run.id: run for run in (capture_runs or [])
+        }
         self.find_many_calls = 0
         self.find_many_requested: list[UUID] = []
+        self.normalization_batch_calls = 0
+        self.capture_batch_calls = 0
 
     def find_metric_snapshot(
         self,
@@ -186,6 +199,28 @@ class MemoryDashboardReadRepository:
             analysis_id: self.analyses[analysis_id]
             for analysis_id in analysis_ids
             if analysis_id in self.analyses
+        }
+
+    def find_many_normalizations(
+        self,
+        normalization_ids: list[UUID],
+    ) -> dict[UUID, PersistedNormalizationRead]:
+        self.normalization_batch_calls += 1
+        return {
+            normalization_id: self.normalizations[normalization_id]
+            for normalization_id in normalization_ids
+            if normalization_id in self.normalizations
+        }
+
+    def find_many_capture_runs(
+        self,
+        run_ids: list[UUID],
+    ) -> dict[UUID, CaptureRunRead]:
+        self.capture_batch_calls += 1
+        return {
+            run_id: self.capture_runs[run_id]
+            for run_id in run_ids
+            if run_id in self.capture_runs
         }
 
 

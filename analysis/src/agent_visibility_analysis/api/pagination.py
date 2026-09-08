@@ -17,6 +17,12 @@ class SnapshotCursor:
     snapshot_id: UUID
 
 
+@dataclass(frozen=True)
+class RunCursor:
+    created_at: datetime
+    run_id: UUID
+
+
 def encode_snapshot_cursor(cursor: SnapshotCursor) -> str:
     payload = json.dumps(
         {
@@ -30,6 +36,42 @@ def encode_snapshot_cursor(cursor: SnapshotCursor) -> str:
 
 
 def decode_snapshot_cursor(value: str) -> SnapshotCursor:
+    payload = _decode_cursor(value, {"created_at", "snapshot_id"})
+    try:
+        created_at = datetime.fromisoformat(payload["created_at"])
+        if created_at.tzinfo is None:
+            raise ValueError("cursor timestamp must include a timezone")
+        snapshot_id = UUID(payload["snapshot_id"])
+    except (TypeError, ValueError) as exc:
+        raise InvalidCursorError("The pagination cursor is invalid") from exc
+    return SnapshotCursor(created_at=created_at, snapshot_id=snapshot_id)
+
+
+def encode_run_cursor(cursor: RunCursor) -> str:
+    payload = json.dumps(
+        {
+            "created_at": cursor.created_at.isoformat(),
+            "run_id": str(cursor.run_id),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode()
+    return base64.urlsafe_b64encode(payload).rstrip(b"=").decode()
+
+
+def decode_run_cursor(value: str) -> RunCursor:
+    payload = _decode_cursor(value, {"created_at", "run_id"})
+    try:
+        created_at = datetime.fromisoformat(payload["created_at"])
+        if created_at.tzinfo is None:
+            raise ValueError("cursor timestamp must include a timezone")
+        run_id = UUID(payload["run_id"])
+    except (TypeError, ValueError) as exc:
+        raise InvalidCursorError("The pagination cursor is invalid") from exc
+    return RunCursor(created_at=created_at, run_id=run_id)
+
+
+def _decode_cursor(value: str, expected_fields: set[str]) -> dict[str, str]:
     try:
         padding = "=" * (-len(value) % 4)
         payload = json.loads(
@@ -41,12 +83,10 @@ def decode_snapshot_cursor(value: str) -> SnapshotCursor:
         )
         if not isinstance(payload, dict):
             raise TypeError("cursor payload is not an object")
-        if set(payload) != {"created_at", "snapshot_id"}:
+        if set(payload) != expected_fields:
             raise ValueError("cursor payload fields are invalid")
-        created_at = datetime.fromisoformat(payload["created_at"])
-        if created_at.tzinfo is None:
-            raise ValueError("cursor timestamp must include a timezone")
-        snapshot_id = UUID(payload["snapshot_id"])
+        if not all(isinstance(item, str) for item in payload.values()):
+            raise TypeError("cursor payload values must be strings")
     except (TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise InvalidCursorError("The pagination cursor is invalid") from exc
-    return SnapshotCursor(created_at=created_at, snapshot_id=snapshot_id)
+    return payload
