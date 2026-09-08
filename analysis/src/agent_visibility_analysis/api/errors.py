@@ -8,6 +8,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHttpException
 
+from agent_visibility_analysis.api.pagination import InvalidCursorError
+
 
 @dataclass(frozen=True)
 class ApiError(Exception):
@@ -98,3 +100,54 @@ async def handle_unexpected_error(
         message="An internal error occurred",
         request_id=request_id(request),
     )
+
+
+async def handle_snapshot_not_found(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del exc
+    return error_response(
+        status_code=404,
+        code="metric_snapshot_not_found",
+        message="Metric snapshot was not found",
+        request_id=request_id(request),
+    )
+
+
+async def handle_read_model_integrity_error(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del exc
+    return error_response(
+        status_code=500,
+        code="read_model_integrity_error",
+        message="Persisted analytics failed integrity validation",
+        request_id=request_id(request),
+    )
+
+
+async def handle_invalid_cursor(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    invalid_cursor = cast(InvalidCursorError, exc)
+    return error_response(
+        status_code=400,
+        code="invalid_cursor",
+        message=str(invalid_cursor),
+        request_id=request_id(request),
+    )
+
+
+__all__ = [
+    "ApiError",
+    "handle_api_error",
+    "handle_http_error",
+    "handle_invalid_cursor",
+    "handle_read_model_integrity_error",
+    "handle_snapshot_not_found",
+    "handle_unexpected_error",
+    "handle_validation_error",
+]

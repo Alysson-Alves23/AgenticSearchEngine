@@ -20,11 +20,22 @@ from agent_visibility_analysis.api.errors import (
     ApiError,
     handle_api_error,
     handle_http_error,
+    handle_invalid_cursor,
+    handle_read_model_integrity_error,
+    handle_snapshot_not_found,
     handle_unexpected_error,
     handle_validation_error,
 )
 from agent_visibility_analysis.api.logging import configure_logging
 from agent_visibility_analysis.api.models import HealthResponse
+from agent_visibility_analysis.api.pagination import InvalidCursorError
+from agent_visibility_analysis.api.read_repository import DashboardReadRepository
+from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
+from agent_visibility_analysis.api.snapshot_service import (
+    DashboardSnapshotService,
+    MetricSnapshotNotFoundError,
+    ReadModelIntegrityError,
+)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -34,9 +45,13 @@ def create_app(
     *,
     settings: ApiSettings | None = None,
     database: Database | None = None,
+    snapshot_service: DashboardSnapshotService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
+    resolved_snapshot_service = snapshot_service or DashboardSnapshotService(
+        DashboardReadRepository(resolved_database)
+    )
     logger = configure_logging()
 
     @asynccontextmanager
@@ -54,6 +69,7 @@ def create_app(
     )
     application.state.settings = resolved_settings
     application.state.database = resolved_database
+    application.state.snapshot_service = resolved_snapshot_service
     application.state.logger = logger
 
     application.add_middleware(
@@ -70,6 +86,15 @@ def create_app(
         handle_validation_error,
     )
     application.add_exception_handler(StarletteHttpException, handle_http_error)
+    application.add_exception_handler(
+        MetricSnapshotNotFoundError,
+        handle_snapshot_not_found,
+    )
+    application.add_exception_handler(
+        ReadModelIntegrityError,
+        handle_read_model_integrity_error,
+    )
+    application.add_exception_handler(InvalidCursorError, handle_invalid_cursor)
     application.add_exception_handler(Exception, handle_unexpected_error)
 
     @application.middleware("http")
@@ -124,6 +149,8 @@ def create_app(
                 message="The analysis database is unavailable",
             ) from exc
         return HealthResponse()
+
+    application.include_router(snapshot_router)
 
     return application
 

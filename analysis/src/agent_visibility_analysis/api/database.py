@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-from typing import Protocol
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
+from typing import Any, Protocol
 
+from psycopg import Connection
 from psycopg_pool import ConnectionPool
 
 from agent_visibility_analysis.api.config import ApiSettings
@@ -13,6 +16,8 @@ class Database(Protocol):
     def close(self) -> None: ...
 
     def check(self) -> None: ...
+
+    def connection(self) -> AbstractContextManager[Connection[Any]]: ...
 
 
 class PsycopgDatabase:
@@ -46,6 +51,13 @@ class PsycopgDatabase:
             if row != (1,):
                 raise RuntimeError("PostgreSQL readiness check returned no row")
 
+    @contextmanager
+    def connection(self) -> Iterator[Connection[Any]]:
+        with self._pool.connection(
+            timeout=self._timeout_seconds
+        ) as connection:
+            yield connection
+
 
 class UnconfiguredDatabase:
     """Keeps liveness available while surfacing missing DB configuration."""
@@ -58,6 +70,11 @@ class UnconfiguredDatabase:
 
     def check(self) -> None:
         raise RuntimeError("Analysis database is not configured")
+
+    @contextmanager
+    def connection(self) -> Iterator[Connection[Any]]:
+        raise RuntimeError("Analysis database is not configured")
+        yield  # pragma: no cover
 
 
 def build_database(settings: ApiSettings) -> Database:

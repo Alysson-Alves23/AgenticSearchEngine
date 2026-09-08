@@ -165,11 +165,7 @@ if ($LASTEXITCODE -ne 0 -or $head.Trim() -ne '0004_metric_snapshots') {
 }
 
 $env:ANALYSIS_TEST_DATABASE_URL = $RuntimeDatabaseUrl
-& 'analysis/.venv/Scripts/python.exe' -m pytest -vv -rs `
-    'analysis/tests/test_postgres_persistence.py' `
-    'analysis/tests/test_analysis_persistence.py' `
-    'analysis/tests/test_metrics_persistence.py' `
-    'analysis/tests/test_postgres_permissions.py'
+& 'analysis/.venv/Scripts/python.exe' -m pytest -q -rs 'analysis/tests'
 if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL integration tests failed' }
 
 Write-Host 'PostgreSQL operational gate passed at Alembic head 0004_metric_snapshots.'
