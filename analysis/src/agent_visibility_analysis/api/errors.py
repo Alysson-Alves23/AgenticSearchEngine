@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import cast
+
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHttpException
+
+
+@dataclass(frozen=True)
+class ApiError(Exception):
+    status_code: int
+    code: str
+    message: str
+
+
+def error_response(
+    *,
+    status_code: int,
+    code: str,
+    message: str,
+    request_id: str,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "error": {
+                "code": code,
+                "message": message,
+                "request_id": request_id,
+            }
+        },
+        headers={"X-Request-ID": request_id},
+    )
+
+
+def request_id(request: Request) -> str:
+    return getattr(request.state, "request_id", "unavailable")
+
+
+async def handle_api_error(request: Request, exc: Exception) -> JSONResponse:
+    api_error = cast(ApiError, exc)
+    return error_response(
+        status_code=api_error.status_code,
+        code=api_error.code,
+        message=api_error.message,
+        request_id=request_id(request),
+    )
+
+
+async def handle_validation_error(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    validation_error = cast(RequestValidationError, exc)
+    del validation_error
+    return error_response(
+        status_code=422,
+        code="request_validation_error",
+        message="The request is invalid",
+        request_id=request_id(request),
+    )
+
+
+async def handle_http_error(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    http_error = cast(StarletteHttpException, exc)
+    if http_error.status_code == 404:
+        code = "route_not_found"
+        message = "The requested route was not found"
+    else:
+        code = "http_error"
+        message = "The request could not be completed"
+    return error_response(
+        status_code=http_error.status_code,
+        code=code,
+        message=message,
+        request_id=request_id(request),
+    )
+
+
+async def handle_unexpected_error(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del exc
+    request.app.state.logger.error(
+        "request_failed",
+        extra={"request_id": request_id(request)},
+    )
+    return error_response(
+        status_code=500,
+        code="internal_error",
+        message="An internal error occurred",
+        request_id=request_id(request),
+    )
