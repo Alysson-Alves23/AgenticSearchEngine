@@ -215,3 +215,7 @@ def test_overview_rejects_metric_entity_without_a_scope_name() -> None:
     assert response.json()["error"]["code"] == "read_model_integrity_error"
 
 
+
+
+
+

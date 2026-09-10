@@ -31,11 +31,11 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
         ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
         ANALYSIS_DATABASE_POOL_MAX_SIZE=3,
     )
-    prefix = f"/api/v1/metric-snapshots/{first.snapshot_id}"
+    prefix = f"/internal/v1/analysis/metric-snapshots/{first.snapshot_id}"
     with TestClient(create_app(settings=settings)) as client:
-        live = client.get("/api/v1/health/live")
-        ready = client.get("/api/v1/health/ready")
-        history = client.get("/api/v1/metric-snapshots?limit=100")
+        live = client.get("/internal/v1/analysis/health/live")
+        ready = client.get("/internal/v1/analysis/health/ready")
+        history = client.get("/internal/v1/analysis/metric-snapshots?limit=100")
         snapshot = client.get(prefix)
         overview = client.get(f"{prefix}/overview")
         runs = client.get(f"{prefix}/runs")
@@ -89,3 +89,5 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
         "ranking_relation",
         "citation",
     }
+
+

@@ -42,7 +42,7 @@ def test_evidence_library_projects_all_semantic_types_with_provenance() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence?limit=100"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence?limit=100"
         )
 
     assert response.status_code == 200
@@ -86,7 +86,7 @@ def test_evidence_filters_entity_type_polarity_provider_model_and_run() -> None:
     first = run_fixture(102_001)
     second = run_fixture(102_002)
     repository, snapshot = repository_for_runs([first, second])
-    endpoint = f"/api/v1/metric-snapshots/{snapshot.id}/evidence"
+    endpoint = f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence"
 
     with client_for_runs(repository) as client:
         perception = client.get(
@@ -128,7 +128,7 @@ def test_evidence_cursor_is_deterministic_and_bound_to_its_filters() -> None:
     first = run_fixture(103_001)
     second = run_fixture(103_002)
     repository, snapshot = repository_for_runs([first, second])
-    endpoint = f"/api/v1/metric-snapshots/{snapshot.id}/evidence"
+    endpoint = f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence"
 
     collected: list[tuple[str, str | None, str | None]] = []
     cursor = None
@@ -174,7 +174,7 @@ def test_evidence_rejects_invalid_cursor() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence",
             params={"cursor": "not-a-cursor"},
         )
 
@@ -250,7 +250,7 @@ def test_citation_evidence_preserves_multiple_sources_and_unattributed_support()
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence",
             params={"evidence_type": "citation", "limit": 100},
         )
 
@@ -287,7 +287,7 @@ def test_evidence_projection_enforces_explicit_scope_bound() -> None:
 
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence"
         )
 
     assert response.status_code == 413
@@ -314,10 +314,12 @@ def test_evidence_library_rejects_non_literal_unicode_span() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence"
         )
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
+
+
 
 

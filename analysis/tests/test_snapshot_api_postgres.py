@@ -61,8 +61,8 @@ def test_snapshot_api_reads_exact_persisted_scope_from_postgres() -> None:
     )
 
     with TestClient(create_app(settings=settings)) as client:
-        detail = client.get(f"/api/v1/metric-snapshots/{snapshot_id}")
-        history = client.get("/api/v1/metric-snapshots?limit=100")
+        detail = client.get(f"/internal/v1/analysis/metric-snapshots/{snapshot_id}")
+        history = client.get("/internal/v1/analysis/metric-snapshots?limit=100")
 
     assert detail.status_code == 200
     assert detail.json()["id"] == str(snapshot_id)
@@ -77,3 +77,5 @@ def test_snapshot_api_reads_exact_persisted_scope_from_postgres() -> None:
     assert str(snapshot_id) in {
         item["id"] for item in history.json()["items"]
     }
+
+

@@ -10,7 +10,7 @@ def test_large_snapshot_evidence_projection_uses_constant_batch_reads() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence",
             params={
                 "entity_id": str(SALESFORCE_ID),
                 "limit": 100,
@@ -31,17 +31,17 @@ def test_api_error_taxonomy_is_consistent_across_read_resources() -> None:
 
     with client_for_runs(repository) as client:
         invalid_request = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs?limit=0"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs?limit=0"
         )
         invalid_cursor = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/evidence",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence",
             params={"cursor": "invalid"},
         )
         missing_entity = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/brands/"
             "ffffffff-ffff-ffff-ffff-ffffffffffff"
         )
-        missing_route = client.get("/api/v1/not-a-resource")
+        missing_route = client.get("/internal/v1/analysis/not-a-resource")
 
     assert invalid_request.status_code == 422
     assert invalid_request.json()["error"]["code"] == (
@@ -55,3 +55,5 @@ def test_api_error_taxonomy_is_consistent_across_read_resources() -> None:
     )
     assert missing_route.status_code == 404
     assert missing_route.json()["error"]["code"] == "route_not_found"
+
+

@@ -28,7 +28,10 @@ from agent_visibility_analysis.api.models import (
 )
 from agent_visibility_analysis.api.snapshot_summary_service import NamedEntityMetric
 
-router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["entities"])
+router = APIRouter(
+    prefix="/internal/v1/analysis/metric-snapshots",
+    tags=["entities"],
+)
 
 
 def _entity(item: NamedEntityMetric) -> EntityMetricSummary:
@@ -169,4 +172,3 @@ def _entity_detail(detail: EntityDetail) -> EntityDetailResponse:
 
 
 __all__ = ["router"]
-

@@ -50,7 +50,7 @@ def test_snapshot_detail_validates_scope_and_uses_one_batch_read() -> None:
     repository = MemoryAnalysisReadRepository([snapshot], [first, second])
 
     with client_for(repository) as client:
-        response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}")
+        response = client.get(f"/internal/v1/analysis/metric-snapshots/{snapshot.id}")
 
     assert response.status_code == 200
     payload = response.json()
@@ -76,7 +76,7 @@ def test_snapshot_not_found_has_specific_error_contract() -> None:
     repository = MemoryAnalysisReadRepository([], [])
     with client_for(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{uuid_from_int(999)}",
+            f"/internal/v1/analysis/metric-snapshots/{uuid_from_int(999)}",
             headers={"X-Request-ID": "snapshot-missing"},
         )
 
@@ -97,7 +97,7 @@ def test_snapshot_document_hash_mismatch_is_integrity_error() -> None:
     repository = MemoryAnalysisReadRepository([corrupted], [analysis])
 
     with client_for(repository) as client:
-        response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}")
+        response = client.get(f"/internal/v1/analysis/metric-snapshots/{snapshot.id}")
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
@@ -112,7 +112,7 @@ def test_snapshot_scope_hash_mismatch_is_integrity_error() -> None:
     repository = MemoryAnalysisReadRepository([corrupted], [analysis])
 
     with client_for(repository) as client:
-        response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}")
+        response = client.get(f"/internal/v1/analysis/metric-snapshots/{snapshot.id}")
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
@@ -203,10 +203,10 @@ def test_snapshot_history_uses_deterministic_keyset_pagination() -> None:
     repository = three_snapshot_repository()
 
     with client_for(repository) as client:
-        first_page = client.get("/api/v1/metric-snapshots?limit=2")
+        first_page = client.get("/internal/v1/analysis/metric-snapshots?limit=2")
         cursor = first_page.json()["next_cursor"]
         second_page = client.get(
-            "/api/v1/metric-snapshots",
+            "/internal/v1/analysis/metric-snapshots",
             params={"limit": 2, "cursor": cursor},
         )
 
@@ -226,9 +226,9 @@ def test_invalid_cursor_and_limit_are_rejected() -> None:
     repository = three_snapshot_repository()
     with client_for(repository) as client:
         cursor_response = client.get(
-            "/api/v1/metric-snapshots?cursor=not-valid-base64"
+            "/internal/v1/analysis/metric-snapshots?cursor=not-valid-base64"
         )
-        limit_response = client.get("/api/v1/metric-snapshots?limit=101")
+        limit_response = client.get("/internal/v1/analysis/metric-snapshots?limit=101")
 
     assert cursor_response.status_code == 400
     assert cursor_response.json()["error"]["code"] == "invalid_cursor"
@@ -267,5 +267,7 @@ def test_reference_sha_is_literal_persisted_document_hash() -> None:
     )
 
     assert reference.document_sha256 == canonical_document_sha256(parsed)
+
+
 
 

@@ -191,7 +191,7 @@ def create_app(
         return response
 
     @application.get(
-        "/api/v1/health/live",
+        "/internal/v1/analysis/health/live",
         response_model=HealthResponse,
         tags=["health"],
     )
@@ -199,7 +199,7 @@ def create_app(
         return HealthResponse()
 
     @application.get(
-        "/api/v1/health/ready",
+        "/internal/v1/analysis/health/ready",
         response_model=HealthResponse,
         tags=["health"],
     )
@@ -226,5 +226,4 @@ def create_app(
 
 
 app = create_app()
-
 

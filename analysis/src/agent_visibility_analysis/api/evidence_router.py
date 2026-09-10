@@ -19,7 +19,10 @@ from agent_visibility_analysis.api.models import (
 )
 from agent_visibility_analysis.probe_analysis.model import PerceptionPolarity
 
-router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["evidence"])
+router = APIRouter(
+    prefix="/internal/v1/analysis/metric-snapshots",
+    tags=["evidence"],
+)
 
 
 @router.get(
@@ -104,5 +107,4 @@ def _item(item: EvidenceProjection) -> EvidenceItemResponse:
 
 
 __all__ = ["router"]
-
 

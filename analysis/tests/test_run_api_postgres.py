@@ -149,23 +149,23 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
 
     with TestClient(create_app(settings=settings)) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot_id}/runs/{run_id}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/runs/{run_id}"
         )
         brands = client.get(
-            f"/api/v1/metric-snapshots/{snapshot_id}/brands"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/brands"
         )
         brand_detail = client.get(
-            f"/api/v1/metric-snapshots/{snapshot_id}/brands/{SALESFORCE_ID}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/brands/{SALESFORCE_ID}"
         )
         comparison = client.get(
-            f"/api/v1/metric-snapshots/{snapshot_id}/comparisons",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/comparisons",
             params=[
                 ("entity_id", str(HUBSPOT_ID)),
                 ("entity_id", str(SALESFORCE_ID)),
             ],
         )
         evidence = client.get(
-            f"/api/v1/metric-snapshots/{snapshot_id}/evidence",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/evidence",
             params={"entity_id": str(SALESFORCE_ID), "limit": 100},
         )
 
@@ -200,3 +200,5 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
         "ranking_relation",
         "citation",
     }
+
+

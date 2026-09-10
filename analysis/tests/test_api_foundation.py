@@ -41,7 +41,7 @@ def test_liveness_does_not_check_database_and_pool_has_lifecycle() -> None:
     application = create_app(settings=settings(), database=database)
 
     with TestClient(application) as client:
-        response = client.get("/api/v1/health/live")
+        response = client.get("/internal/v1/analysis/health/live")
         assert database.opened is True
         assert database.closed is False
 
@@ -58,7 +58,7 @@ def test_readiness_returns_ok_when_database_is_reachable() -> None:
     with TestClient(
         create_app(settings=settings(), database=database)
     ) as client:
-        response = client.get("/api/v1/health/ready")
+        response = client.get("/internal/v1/analysis/health/ready")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
@@ -76,7 +76,7 @@ def test_readiness_returns_sanitized_error_when_database_fails() -> None:
         raise_server_exceptions=False,
     ) as client:
         response = client.get(
-            "/api/v1/health/ready",
+            "/internal/v1/analysis/health/ready",
             headers={"X-Request-ID": "ready-check-1"},
         )
 
@@ -138,7 +138,7 @@ def test_invalid_request_id_is_replaced() -> None:
         create_app(settings=settings(), database=FakeDatabase())
     ) as client:
         response = client.get(
-            "/api/v1/health/live",
+            "/internal/v1/analysis/health/live",
             headers={"X-Request-ID": "invalid request id"},
         )
 
@@ -150,14 +150,14 @@ def test_cors_allows_configured_origin_only() -> None:
     application = create_app(settings=settings(), database=FakeDatabase())
     with TestClient(application) as client:
         allowed = client.options(
-            "/api/v1/health/live",
+            "/internal/v1/analysis/health/live",
             headers={
                 "Origin": "http://localhost:3000",
                 "Access-Control-Request-Method": "GET",
             },
         )
         rejected = client.options(
-            "/api/v1/health/live",
+            "/internal/v1/analysis/health/live",
             headers={
                 "Origin": "https://untrusted.example",
                 "Access-Control-Request-Method": "GET",
@@ -191,7 +191,9 @@ def test_readiness_uses_real_postgres_when_configured() -> None:
     )
 
     with TestClient(create_app(settings=real_settings)) as client:
-        response = client.get("/api/v1/health/ready")
+        response = client.get("/internal/v1/analysis/health/ready")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+

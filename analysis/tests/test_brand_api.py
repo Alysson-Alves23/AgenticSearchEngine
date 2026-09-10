@@ -79,7 +79,7 @@ def test_brand_list_projects_snapshot_metrics_and_canonical_names() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/brands"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/brands"
         )
 
     assert response.status_code == 200
@@ -100,7 +100,7 @@ def test_entity_detail_returns_traceable_unclustered_observations() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{fixture.snapshot_id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/brands/"
             f"{SALESFORCE_ID}"
         )
 
@@ -141,7 +141,7 @@ def test_entity_detail_returns_perception_without_clustering() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{fixture.snapshot_id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/brands/"
             f"{HUBSPOT_ID}"
         )
 
@@ -156,7 +156,7 @@ def test_brand_not_monitored_by_snapshot_is_404() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{fixture.snapshot_id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/brands/"
             f"{uuid_from_int(999_999)}",
             headers={"X-Request-ID": "missing-brand"},
         )
@@ -198,7 +198,7 @@ def test_brand_list_rejects_inconsistent_canonical_names() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/brands"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/brands"
         )
 
     assert response.status_code == 500
@@ -207,7 +207,7 @@ def test_brand_list_rejects_inconsistent_canonical_names() -> None:
 
 def test_comparison_preserves_request_order_for_two_or_three_brands() -> None:
     fixture, repository = _repository_for_fixture(93_001, third=True)
-    endpoint = f"/api/v1/metric-snapshots/{fixture.snapshot_id}/comparisons"
+    endpoint = f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/comparisons"
 
     with _client(repository) as client:
         two = client.get(
@@ -243,7 +243,7 @@ def test_comparison_preserves_request_order_for_two_or_three_brands() -> None:
 
 def test_comparison_rejects_invalid_or_unmonitored_entity_selections() -> None:
     fixture, repository = _repository_for_fixture(93_002)
-    endpoint = f"/api/v1/metric-snapshots/{fixture.snapshot_id}/comparisons"
+    endpoint = f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/comparisons"
 
     with _client(repository) as client:
         too_few = client.get(
@@ -272,4 +272,6 @@ def test_comparison_rejects_invalid_or_unmonitored_entity_selections() -> None:
     )
     assert unmonitored.status_code == 404
     assert unmonitored.json()["error"]["code"] == "snapshot_entity_not_found"
+
+
 

@@ -16,7 +16,10 @@ from agent_visibility_analysis.api.snapshot_query_service import (
     ValidatedMetricSnapshot,
 )
 
-router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["metric-snapshots"])
+router = APIRouter(
+    prefix="/internal/v1/analysis/metric-snapshots",
+    tags=["metric-snapshots"],
+)
 
 
 def _list_item(snapshot: ValidatedMetricSnapshot) -> MetricSnapshotListItem:
@@ -61,5 +64,4 @@ def get_metric_snapshot(
         consolidated_analyses=document.consolidated_analyses,
         entities=document.entities,
     )
-
 

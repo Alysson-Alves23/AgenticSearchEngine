@@ -76,9 +76,9 @@ def test_run_list_is_snapshot_scoped_batched_and_filterable() -> None:
     repository, snapshot = repository_for_runs([normalized, no_response])
 
     with client_for_runs(repository) as client:
-        response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}/runs")
+        response = client.get(f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs")
         filtered = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs",
             params={
                 "entity_id": str(SALESFORCE_ID),
                 "recommendation_decision": "RECOMMENDED",
@@ -88,7 +88,7 @@ def test_run_list_is_snapshot_scoped_batched_and_filterable() -> None:
             },
         )
         excluded = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs",
             params={"provider": "openai"},
         )
 
@@ -114,10 +114,10 @@ def test_run_list_uses_deterministic_keyset_pagination() -> None:
 
     with client_for_runs(repository) as client:
         first = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs?limit=2"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs?limit=2"
         )
         second = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs",
             params={
                 "limit": 2,
                 "cursor": first.json()["next_cursor"],
@@ -140,7 +140,7 @@ def test_run_list_rejects_cursor_from_another_resource() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs",
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs",
             params={"cursor": "bm90LWEtcnVuLWN1cnNvcg"},
         )
 
@@ -154,7 +154,7 @@ def test_run_detail_returns_exact_response_semantics_and_provenance() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
         )
 
     assert response.status_code == 200
@@ -206,7 +206,7 @@ def test_run_detail_preserves_unavailable_response_status(
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
         )
 
     assert response.status_code == 200
@@ -221,7 +221,7 @@ def test_run_outside_snapshot_is_not_visible() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs/{uuid_from_int(999)}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs/{uuid_from_int(999)}"
         )
 
     assert response.status_code == 404
@@ -235,7 +235,7 @@ def test_missing_exact_normalization_is_integrity_error() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
         )
 
     assert response.status_code == 500
@@ -262,7 +262,7 @@ def test_invalid_evidence_span_is_not_silently_adjusted() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
         )
 
     assert response.status_code == 500
@@ -276,10 +276,12 @@ def test_missing_atomic_source_is_integrity_error() -> None:
 
     with client_for_runs(repository) as client:
         response = client.get(
-            f"/api/v1/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs/{fixture.capture.id}"
         )
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
+
+
 
 

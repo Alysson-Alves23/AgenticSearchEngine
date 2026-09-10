@@ -29,7 +29,7 @@ from agent_visibility_analysis.probe_analysis.repository import (
 )
 
 router = APIRouter(
-    prefix="/api/v1/metric-snapshots/{snapshot_id}/runs",
+    prefix="/internal/v1/analysis/metric-snapshots/{snapshot_id}/runs",
     tags=["snapshot-runs"],
 )
 
@@ -176,5 +176,4 @@ def _detail_response(detail: SnapshotRunDetail) -> SnapshotRunDetailResponse:
             citation_attribution=_provenance(atomic.citation_attribution[0]),
         ),
     )
-
 
