@@ -142,7 +142,7 @@ class SnapshotRunListItem(BaseModel):
     surface: str
     requested_model: str
     reported_model: str | None
-    query_preview: str
+    query: str
     entity_count: int
     mention_count: int
     recommended_count: int

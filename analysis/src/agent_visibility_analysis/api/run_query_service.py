@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from hashlib import sha256
 from typing import Protocol, cast
 from uuid import UUID
 
+import orjson
 from pydantic import BaseModel, ValidationError
 
 from agent_visibility_analysis.api.pagination import (
+    InvalidCursorError,
     RunCursor,
     decode_run_cursor,
     encode_run_cursor,
@@ -86,7 +89,7 @@ class SnapshotRunSummary:
     surface: str
     requested_model: str
     reported_model: str | None
-    query_preview: str
+    query: str
     entity_count: int
     mention_count: int
     recommended_count: int
@@ -150,6 +153,21 @@ class RunQueryService:
         recommendation_decision: RecommendationDecision | None,
     ) -> SnapshotRunPage:
         scope = self._snapshot_query_service.get_scope(snapshot_id)
+        filter_sha256 = self._filter_sha256(
+            provider=provider,
+            model=model,
+            normalization_status=normalization_status,
+            entity_id=entity_id,
+            recommendation_decision=recommendation_decision,
+        )
+        decoded = decode_run_cursor(cursor) if cursor is not None else None
+        if decoded is not None and (
+            decoded.snapshot_id != snapshot_id
+            or decoded.filter_sha256 != filter_sha256
+        ):
+            raise InvalidCursorError(
+                "The pagination cursor does not match this run query"
+            )
         contexts = self._load_contexts(scope, scope.consolidated)
         filtered = [
             context
@@ -169,7 +187,7 @@ class RunQueryService:
             reverse=True,
         )
         if cursor is not None:
-            decoded = decode_run_cursor(cursor)
+            assert decoded is not None
             ordered = [
                 item
                 for item in ordered
@@ -181,7 +199,12 @@ class RunQueryService:
         if len(ordered) > limit and selected:
             last = selected[-1].capture
             next_cursor = encode_run_cursor(
-                RunCursor(created_at=last.created_at, run_id=last.id)
+                RunCursor(
+                    snapshot_id=snapshot_id,
+                    created_at=last.created_at,
+                    run_id=last.id,
+                    filter_sha256=filter_sha256,
+                )
             )
         return SnapshotRunPage(
             items=tuple(self._summary(context) for context in selected),
@@ -779,7 +802,7 @@ class RunQueryService:
             surface=surface,
             requested_model=requested_model,
             reported_model=reported_model,
-            query_preview=context.capture.query[:160],
+            query=context.capture.query,
             entity_count=len(document.entities),
             mention_count=sum(
                 len(entity.mention.mentions) for entity in document.entities
@@ -799,6 +822,34 @@ class RunQueryService:
             citation_support_count=len(document.citation_supports),
         )
 
+    @staticmethod
+    def _filter_sha256(
+        *,
+        provider: str | None,
+        model: str | None,
+        normalization_status: NormalizationStatus | None,
+        entity_id: UUID | None,
+        recommendation_decision: RecommendationDecision | None,
+    ) -> str:
+        payload = {
+            "provider": provider,
+            "model": model,
+            "normalization_status": (
+                normalization_status.value
+                if normalization_status is not None
+                else None
+            ),
+            "entity_id": str(entity_id) if entity_id is not None else None,
+            "recommendation_decision": (
+                recommendation_decision.value
+                if recommendation_decision is not None
+                else None
+            ),
+        }
+        return sha256(
+            orjson.dumps(payload, option=orjson.OPT_SORT_KEYS)
+        ).hexdigest()
+
 
 __all__ = [
     "RunQueryService",
@@ -809,5 +860,4 @@ __all__ = [
     "ValidatedAtomicAnalyses",
     "ValidatedNormalization",
 ]
-
 

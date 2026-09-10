@@ -124,6 +124,11 @@ The service uses keyset pagination, not offsets:
 - evidence history has a stable composite key and binds the cursor to the
   complete filter set.
 
+Run cursors also carry the selected `snapshot_id` and a SHA-256 identity of
+`provider`, `model`, `normalization_status`, `entity_id`, and
+`recommendation_decision`. Reusing a run cursor with another snapshot or any
+changed filter returns `400 invalid_cursor`.
+
 Send the returned `next_cursor` unchanged to continue. Cursors are opaque and
 validated by their encoded structure; invalid or filter-mismatched cursors
 return `400 invalid_cursor`. Do not manufacture cursors or combine a cursor
@@ -141,7 +146,7 @@ A snapshot list item contains:
 {
   "id": "uuid",
   "created_at": "timestamp",
-  "metric_set": "visibility-v1",
+  "metric_set": "visibility",
   "schema_version": "1.0",
   "calculator": "visibility-metrics",
   "calculator_version": "1.0.0",
@@ -153,8 +158,9 @@ A snapshot list item contains:
 
 The detail endpoint adds:
 
-- `consolidated_analyses`: explicit analysis references with analysis ID,
-  run ID, document hash, and schema metadata;
+- `consolidated_analyses`: explicit references with `analysis_id`,
+  `analysis_type`, and `document_sha256`. The referenced consolidated document
+  provides the `run_id` and its other schema metadata;
 - `entities`: metric values and coverage for the snapshot's entity set.
 
 The service validates the stored snapshot hash, metadata, and every referenced
@@ -176,7 +182,7 @@ A run list item exposes the identity needed to trace a result:
   "surface": "generate-content",
   "requested_model": "model-id",
   "reported_model": "provider-reported-or-null",
-  "query_preview": "short query",
+  "query": "full historical query",
   "entity_count": 2,
   "mention_count": 2,
   "recommended_count": 1,

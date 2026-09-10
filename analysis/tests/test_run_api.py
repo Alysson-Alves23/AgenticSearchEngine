@@ -95,7 +95,7 @@ def test_run_list_is_snapshot_scoped_batched_and_filterable() -> None:
     assert len(response.json()["items"]) == 2
     item = filtered.json()["items"][0]
     assert item["run_id"] == str(normalized.capture.id)
-    assert item["query_preview"] == "Qual CRM devo escolher?"
+    assert item["query"] == "Qual CRM devo escolher?"
     assert item["entity_count"] == 2
     assert item["mention_count"] == 2
     assert item["recommended_count"] == 1
@@ -131,6 +131,47 @@ def test_run_list_uses_deterministic_keyset_pagination() -> None:
         str(fixtures[0].capture.id)
     ]
     assert second.json()["next_cursor"] is None
+
+
+def test_run_cursor_is_bound_to_snapshot_and_filters() -> None:
+    fixtures = [run_fixture(81_001 + index) for index in range(3)]
+    snapshot_a = persisted_snapshot(
+        991_001,
+        [fixtures[0].consolidated, fixtures[1].consolidated],
+    )
+    snapshot_b = persisted_snapshot(991_002, [fixtures[2].consolidated])
+    repository = MemoryAnalysisReadRepository(
+        [snapshot_a, snapshot_b],
+        [
+            document
+            for fixture in fixtures
+            for document in (fixture.consolidated, *fixture.atomic)
+        ],
+        [fixture.normalization for fixture in fixtures],
+        [fixture.capture for fixture in fixtures],
+    )
+
+    with client_for_runs(repository) as client:
+        first = client.get(
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_a.id}/runs",
+            params={"limit": 1},
+        )
+        cursor = first.json()["next_cursor"]
+        other_snapshot = client.get(
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_b.id}/runs",
+            params={"limit": 1, "cursor": cursor},
+        )
+        other_filter = client.get(
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_a.id}/runs",
+            params={"limit": 1, "cursor": cursor, "provider": "openai"},
+        )
+
+    assert first.status_code == 200
+    assert cursor is not None
+    assert other_snapshot.status_code == 400
+    assert other_snapshot.json()["error"]["code"] == "invalid_cursor"
+    assert other_filter.status_code == 400
+    assert other_filter.json()["error"]["code"] == "invalid_cursor"
 
 
 def test_run_list_rejects_cursor_from_another_resource() -> None:
@@ -280,7 +321,6 @@ def test_missing_atomic_source_is_integrity_error() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
-
 
 
 

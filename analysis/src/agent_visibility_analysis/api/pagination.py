@@ -19,8 +19,10 @@ class SnapshotCursor:
 
 @dataclass(frozen=True)
 class RunCursor:
+    snapshot_id: UUID
     created_at: datetime
     run_id: UUID
+    filter_sha256: str
 
 
 @dataclass(frozen=True)
@@ -59,8 +61,10 @@ def decode_snapshot_cursor(value: str) -> SnapshotCursor:
 def encode_run_cursor(cursor: RunCursor) -> str:
     payload = json.dumps(
         {
+            "snapshot_id": str(cursor.snapshot_id),
             "created_at": cursor.created_at.isoformat(),
             "run_id": str(cursor.run_id),
+            "filter_sha256": cursor.filter_sha256,
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -69,15 +73,28 @@ def encode_run_cursor(cursor: RunCursor) -> str:
 
 
 def decode_run_cursor(value: str) -> RunCursor:
-    payload = _decode_cursor(value, {"created_at", "run_id"})
+    payload = _decode_cursor(
+        value,
+        {"snapshot_id", "created_at", "run_id", "filter_sha256"},
+    )
     try:
+        snapshot_id = UUID(payload["snapshot_id"])
         created_at = datetime.fromisoformat(payload["created_at"])
         if created_at.tzinfo is None:
             raise ValueError("cursor timestamp must include a timezone")
         run_id = UUID(payload["run_id"])
+        filter_sha256 = payload["filter_sha256"]
+        if len(filter_sha256) != 64:
+            raise ValueError("cursor filter identity is invalid")
+        bytes.fromhex(filter_sha256)
     except (TypeError, ValueError) as exc:
         raise InvalidCursorError("The pagination cursor is invalid") from exc
-    return RunCursor(created_at=created_at, run_id=run_id)
+    return RunCursor(
+        snapshot_id=snapshot_id,
+        created_at=created_at,
+        run_id=run_id,
+        filter_sha256=filter_sha256,
+    )
 
 
 def encode_evidence_cursor(cursor: EvidenceCursor) -> str:
