@@ -167,18 +167,6 @@ async def handle_snapshot_entity_not_found(
     )
 
 
-async def handle_invalid_comparison_selection(
-    request: Request,
-    exc: Exception,
-) -> JSONResponse:
-    return error_response(
-        status_code=400,
-        code="invalid_comparison_selection",
-        message=str(exc),
-        request_id=request_id(request),
-    )
-
-
 async def handle_evidence_scope_too_large(
     request: Request,
     exc: Exception,
@@ -197,7 +185,6 @@ __all__ = [
     "handle_api_error",
     "handle_evidence_scope_too_large",
     "handle_http_error",
-    "handle_invalid_comparison_selection",
     "handle_invalid_cursor",
     "handle_read_model_integrity_error",
     "handle_snapshot_entity_not_found",

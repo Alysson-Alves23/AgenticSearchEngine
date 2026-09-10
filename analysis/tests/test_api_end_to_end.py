@@ -38,7 +38,7 @@ def test_api_error_taxonomy_is_consistent_across_read_resources() -> None:
             params={"cursor": "invalid"},
         )
         missing_entity = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/entities/"
             "ffffffff-ffff-ffff-ffff-ffffffffffff"
         )
         missing_route = client.get("/internal/v1/analysis/not-a-resource")
@@ -55,5 +55,4 @@ def test_api_error_taxonomy_is_consistent_across_read_resources() -> None:
     )
     assert missing_route.status_code == 404
     assert missing_route.json()["error"]["code"] == "route_not_found"
-
 

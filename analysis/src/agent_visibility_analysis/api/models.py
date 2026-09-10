@@ -63,25 +63,8 @@ class MetricSnapshotDetailResponse(MetricSnapshotListItem):
     entities: list[EntityVisibilityMetrics]
 
 
-class OverviewSnapshotMetadata(BaseModel):
-    id: UUID
-    created_at: datetime
-    metric_set: str
-    schema_version: str
-    calculator: str
-    calculator_version: str
-    scope_sha256: str
-    document_sha256: str
-
-
 class EntityMetricSummary(EntityVisibilityMetrics):
     canonical_name: str
-
-
-class SnapshotSummaryResponse(BaseModel):
-    snapshot: OverviewSnapshotMetadata
-    coverage: MetricCoverage
-    entities: list[EntityMetricSummary]
 
 
 class EntityListResponse(BaseModel):
@@ -147,18 +130,6 @@ class EntityDetailResponse(BaseModel):
     ranking_observations: list[EntityRankingObservation]
     ranking_relations: list[EntityRankingRelationObservation]
     citation_support_observations: list[EntityCitationSupportObservation]
-
-
-class EntityComparisonRankingObservation(AnalysisEvidenceTrace):
-    ahead_entity_id: UUID
-    behind_entity_id: UUID
-    evidence: list[RankingEvidence]
-
-
-class EntityComparisonResponse(BaseModel):
-    snapshot_id: UUID
-    entities: list[EntityMetricSummary]
-    direct_ranking_observations: list[EntityComparisonRankingObservation]
 
 
 class SnapshotRunListItem(BaseModel):
@@ -285,4 +256,3 @@ class SnapshotRunDetailResponse(BaseModel):
     citations: list[CitationSourceObservation]
     citation_supports: list[CitationSupportAttribution]
     component_provenance: RunComponentProvenanceResponse
-

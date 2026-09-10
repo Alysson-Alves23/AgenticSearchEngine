@@ -7,7 +7,6 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from run_api_test_data import (
-    HUBSPOT_ID,
     RESPONSE_TEXT,
     SALESFORCE_ID,
     run_fixture,
@@ -151,18 +150,11 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
         response = client.get(
             f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/runs/{run_id}"
         )
-        brands = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/brands"
+        entities = client.get(
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/entities"
         )
-        brand_detail = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/brands/{SALESFORCE_ID}"
-        )
-        comparison = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/comparisons",
-            params=[
-                ("entity_id", str(HUBSPOT_ID)),
-                ("entity_id", str(SALESFORCE_ID)),
-            ],
+        entity_detail = client.get(
+            f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/entities/{SALESFORCE_ID}"
         )
         evidence = client.get(
             f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/evidence",
@@ -178,19 +170,15 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
     assert response.json()["component_provenance"]["ranking"][
         "analysis_id"
     ] == str(atomic_ids["ranking"])
-    assert brands.status_code == 200
-    assert {item["canonical_name"] for item in brands.json()["items"]} == {
+    assert entities.status_code == 200
+    assert {item["canonical_name"] for item in entities.json()["items"]} == {
         "HubSpot",
         "Salesforce",
     }
-    assert brand_detail.status_code == 200
-    assert brand_detail.json()["recommendation_examples"][0][
+    assert entity_detail.status_code == 200
+    assert entity_detail.json()["recommendation_examples"][0][
         "source_analysis"
     ]["analysis_id"] == str(atomic_ids["recommendation"])
-    assert comparison.status_code == 200
-    assert comparison.json()["direct_ranking_observations"][0][
-        "ahead_entity_id"
-    ] == str(SALESFORCE_ID)
     assert evidence.status_code == 200
     assert {
         item["evidence_type"] for item in evidence.json()["items"]
@@ -200,5 +188,3 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
         "ranking_relation",
         "citation",
     }
-
-

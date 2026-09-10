@@ -13,9 +13,6 @@ from agent_visibility_analysis.api.run_query_service import RunQueryService
 from agent_visibility_analysis.api.snapshot_query_service import (
     SnapshotQueryService,
 )
-from agent_visibility_analysis.api.snapshot_summary_service import (
-    SnapshotSummaryQueryService,
-)
 
 
 def get_database(request: Request) -> Database:
@@ -34,13 +31,6 @@ def get_run_query_service(request: Request) -> RunQueryService:
     return cast(RunQueryService, request.app.state.run_query_service)
 
 
-def get_snapshot_summary_service(request: Request) -> SnapshotSummaryQueryService:
-    return cast(
-        SnapshotSummaryQueryService,
-        request.app.state.snapshot_summary_service,
-    )
-
-
 def get_entity_service(request: Request) -> EntityQueryService:
     return cast(EntityQueryService, request.app.state.entity_service)
 
@@ -50,5 +40,4 @@ def get_evidence_query_service(request: Request) -> EvidenceQueryService:
         EvidenceQueryService,
         request.app.state.evidence_query_service,
     )
-
 

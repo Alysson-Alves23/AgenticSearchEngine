@@ -3,20 +3,18 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 
 from agent_visibility_analysis.api.dependencies import get_entity_service
 from agent_visibility_analysis.api.entity_service import (
     AnalysisTrace,
     EntityDetail,
     EntityQueryService,
-    RankingRelationProjection,
+    NamedEntityMetric,
 )
 from agent_visibility_analysis.api.models import (
     AnalysisEvidenceTrace,
     EntityCitationSupportObservation,
-    EntityComparisonRankingObservation,
-    EntityComparisonResponse,
     EntityDetailResponse,
     EntityListResponse,
     EntityMetricSummary,
@@ -26,7 +24,6 @@ from agent_visibility_analysis.api.models import (
     EntityRecommendationExample,
     EntityRunOccurrence,
 )
-from agent_visibility_analysis.api.snapshot_summary_service import NamedEntityMetric
 
 router = APIRouter(
     prefix="/internal/v1/analysis/metric-snapshots",
@@ -49,18 +46,7 @@ def _trace(trace: AnalysisTrace) -> AnalysisEvidenceTrace:
     )
 
 
-def _relation(
-    item: RankingRelationProjection,
-) -> EntityComparisonRankingObservation:
-    return EntityComparisonRankingObservation(
-        **_trace(item.trace).model_dump(),
-        ahead_entity_id=item.relation.ahead_entity_id,
-        behind_entity_id=item.relation.behind_entity_id,
-        evidence=item.relation.evidence,
-    )
-
-
-@router.get("/{snapshot_id}/brands", response_model=EntityListResponse)
+@router.get("/{snapshot_id}/entities", response_model=EntityListResponse)
 def list_entities(
     snapshot_id: UUID,
     service: Annotated[EntityQueryService, Depends(get_entity_service)],
@@ -73,7 +59,7 @@ def list_entities(
 
 
 @router.get(
-    "/{snapshot_id}/brands/{entity_id}",
+    "/{snapshot_id}/entities/{entity_id}",
     response_model=EntityDetailResponse,
 )
 def get_entity(
@@ -82,25 +68,6 @@ def get_entity(
     service: Annotated[EntityQueryService, Depends(get_entity_service)],
 ) -> EntityDetailResponse:
     return _entity_detail(service.get_entity(snapshot_id, entity_id))
-
-
-@router.get(
-    "/{snapshot_id}/comparisons",
-    response_model=EntityComparisonResponse,
-)
-def compare_entities(
-    snapshot_id: UUID,
-    entity_id: Annotated[list[UUID], Query(min_length=2, max_length=5)],
-    service: Annotated[EntityQueryService, Depends(get_entity_service)],
-) -> EntityComparisonResponse:
-    result = service.compare_entities(snapshot_id, entity_id)
-    return EntityComparisonResponse(
-        snapshot_id=result.snapshot_id,
-        entities=[_entity(item) for item in result.entities],
-        direct_ranking_observations=[
-            _relation(item) for item in result.direct_ranking_observations
-        ],
-    )
 
 
 def _entity_detail(detail: EntityDetail) -> EntityDetailResponse:

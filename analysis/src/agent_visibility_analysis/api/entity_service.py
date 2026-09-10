@@ -8,13 +8,11 @@ from agent_visibility_analysis.api.run_query_service import (
     SnapshotRunDetail,
 )
 from agent_visibility_analysis.api.snapshot_query_service import (
+    AnalysisSnapshotScope,
     ReadModelIntegrityError,
     SnapshotQueryService,
 )
-from agent_visibility_analysis.api.snapshot_summary_service import (
-    NamedEntityMetric,
-    project_named_entity_metrics,
-)
+from agent_visibility_analysis.metrics.model import EntityVisibilityMetrics
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisComponentReference,
     CitationSourceObservation,
@@ -32,10 +30,6 @@ from agent_visibility_analysis.probe_analysis.repository import (
 
 class SnapshotEntityNotFoundError(LookupError):
     """An entity is not monitored by the explicitly selected snapshot."""
-
-
-class InvalidComparisonSelectionError(ValueError):
-    """A comparison selection is duplicated or outside its supported size."""
 
 
 @dataclass(frozen=True)
@@ -90,6 +84,58 @@ class CitationSupportProjection:
 
 
 @dataclass(frozen=True)
+class NamedEntityMetric:
+    canonical_name: str
+    metrics: EntityVisibilityMetrics
+
+
+def project_named_entity_metrics(
+    scope: AnalysisSnapshotScope,
+) -> tuple[NamedEntityMetric, ...]:
+    canonical_names: dict[UUID, str] = {}
+    for consolidated in scope.consolidated:
+        seen_in_document: set[UUID] = set()
+        for observation in consolidated.document.entities:
+            if observation.entity_id in seen_in_document:
+                raise ReadModelIntegrityError(
+                    "Consolidated analysis contains duplicate entities"
+                )
+            seen_in_document.add(observation.entity_id)
+            if observation.mention.entity_id != observation.entity_id:
+                raise ReadModelIntegrityError(
+                    "Consolidated entity and mention identities differ"
+                )
+            name = observation.mention.canonical_name
+            previous = canonical_names.get(observation.entity_id)
+            if previous is not None and previous != name:
+                raise ReadModelIntegrityError(
+                    "Canonical entity name is inconsistent across snapshot scope"
+                )
+            canonical_names[observation.entity_id] = name
+
+    named_metrics: list[NamedEntityMetric] = []
+    seen_metric_entities: set[UUID] = set()
+    for metrics in scope.snapshot.document.entities:
+        if metrics.entity_id in seen_metric_entities:
+            raise ReadModelIntegrityError(
+                "Metric snapshot contains duplicate entity metrics"
+            )
+        seen_metric_entities.add(metrics.entity_id)
+        canonical_name = canonical_names.get(metrics.entity_id)
+        if canonical_name is None:
+            raise ReadModelIntegrityError(
+                "Metric entity has no canonical name in snapshot scope"
+            )
+        named_metrics.append(
+            NamedEntityMetric(
+                canonical_name=canonical_name,
+                metrics=metrics,
+            )
+        )
+    return tuple(named_metrics)
+
+
+@dataclass(frozen=True)
 class EntityCollection:
     snapshot_id: UUID
     items: tuple[NamedEntityMetric, ...]
@@ -107,17 +153,7 @@ class EntityDetail:
     citation_support_observations: tuple[CitationSupportProjection, ...]
 
 
-@dataclass(frozen=True)
-class EntityComparison:
-    snapshot_id: UUID
-    entities: tuple[NamedEntityMetric, ...]
-    direct_ranking_observations: tuple[RankingRelationProjection, ...]
-
-
 class EntityQueryService:
-    MIN_COMPARISON_ENTITIES = 2
-    MAX_COMPARISON_ENTITIES = 5
-
     def __init__(
         self,
         snapshot_query_service: SnapshotQueryService,
@@ -146,56 +182,6 @@ class EntityQueryService:
             self._run_query_service.load_scope_details(scope)
         )
         return self._project_entity(snapshot_id, entity_id, entity, details)
-
-    def compare_entities(
-        self,
-        snapshot_id: UUID,
-        entity_ids: list[UUID],
-    ) -> EntityComparison:
-        if not (
-            self.MIN_COMPARISON_ENTITIES
-            <= len(entity_ids)
-            <= self.MAX_COMPARISON_ENTITIES
-        ) or len(set(entity_ids)) != len(entity_ids):
-            raise InvalidComparisonSelectionError(
-                "Select between two and five distinct entities"
-            )
-        scope = self._snapshot_query_service.get_scope(snapshot_id)
-        metrics_by_id = {
-            item.metrics.entity_id: item
-            for item in project_named_entity_metrics(scope)
-        }
-        missing = [
-            entity_id
-            for entity_id in entity_ids
-            if entity_id not in metrics_by_id
-        ]
-        if missing:
-            raise SnapshotEntityNotFoundError(str(missing[0]))
-
-        selected = set(entity_ids)
-        observations: list[RankingRelationProjection] = []
-        for detail in self._ordered_details(
-            self._run_query_service.load_scope_details(scope)
-        ):
-            ranking_source = detail.context.consolidated.document.sources.ranking
-            trace = self._trace(detail, ranking_source)
-            for relation in detail.atomic.ranking[1].relations:
-                if (
-                    relation.ahead_entity_id in selected
-                    and relation.behind_entity_id in selected
-                ):
-                    observations.append(
-                        RankingRelationProjection(
-                            trace=trace,
-                            relation=relation,
-                        )
-                    )
-        return EntityComparison(
-            snapshot_id=snapshot_id,
-            entities=tuple(metrics_by_id[entity_id] for entity_id in entity_ids),
-            direct_ranking_observations=tuple(observations),
-        )
 
     def _project_entity(
         self,
@@ -368,9 +354,9 @@ class EntityQueryService:
 
 __all__ = [
     "EntityCollection",
-    "EntityComparison",
     "EntityDetail",
     "EntityQueryService",
-    "InvalidComparisonSelectionError",
+    "NamedEntityMetric",
     "SnapshotEntityNotFoundError",
+    "project_named_entity_metrics",
 ]

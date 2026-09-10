@@ -19,7 +19,6 @@ from agent_visibility_analysis.api.dependencies import get_database
 from agent_visibility_analysis.api.entity_router import router as entity_router
 from agent_visibility_analysis.api.entity_service import (
     EntityQueryService,
-    InvalidComparisonSelectionError,
     SnapshotEntityNotFoundError,
 )
 from agent_visibility_analysis.api.errors import (
@@ -27,7 +26,6 @@ from agent_visibility_analysis.api.errors import (
     handle_api_error,
     handle_evidence_scope_too_large,
     handle_http_error,
-    handle_invalid_comparison_selection,
     handle_invalid_cursor,
     handle_read_model_integrity_error,
     handle_snapshot_entity_not_found,
@@ -56,12 +54,6 @@ from agent_visibility_analysis.api.snapshot_query_service import (
     SnapshotQueryService,
 )
 from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
-from agent_visibility_analysis.api.snapshot_summary_router import (
-    router as snapshot_summary_router,
-)
-from agent_visibility_analysis.api.snapshot_summary_service import (
-    SnapshotSummaryQueryService,
-)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -73,7 +65,6 @@ def create_app(
     database: Database | None = None,
     snapshot_query_service: SnapshotQueryService | None = None,
     run_query_service: RunQueryService | None = None,
-    snapshot_summary_service: SnapshotSummaryQueryService | None = None,
     entity_service: EntityQueryService | None = None,
     evidence_query_service: EvidenceQueryService | None = None,
 ) -> FastAPI:
@@ -86,9 +77,6 @@ def create_app(
     resolved_run_query_service = run_query_service or RunQueryService(
         resolved_snapshot_query_service,
         read_repository,
-    )
-    resolved_snapshot_summary_service = snapshot_summary_service or SnapshotSummaryQueryService(
-        resolved_snapshot_query_service
     )
     resolved_entity_service = entity_service or EntityQueryService(
         resolved_snapshot_query_service,
@@ -117,7 +105,6 @@ def create_app(
     application.state.database = resolved_database
     application.state.snapshot_query_service = resolved_snapshot_query_service
     application.state.run_query_service = resolved_run_query_service
-    application.state.snapshot_summary_service = resolved_snapshot_summary_service
     application.state.entity_service = resolved_entity_service
     application.state.evidence_query_service = resolved_evidence_query_service
     application.state.logger = logger
@@ -152,10 +139,6 @@ def create_app(
     application.add_exception_handler(
         SnapshotEntityNotFoundError,
         handle_snapshot_entity_not_found,
-    )
-    application.add_exception_handler(
-        InvalidComparisonSelectionError,
-        handle_invalid_comparison_selection,
     )
     application.add_exception_handler(
         EvidenceScopeTooLargeError,
@@ -218,7 +201,6 @@ def create_app(
 
     application.include_router(snapshot_router)
     application.include_router(run_router)
-    application.include_router(snapshot_summary_router)
     application.include_router(entity_router)
     application.include_router(evidence_router)
 
@@ -226,4 +208,3 @@ def create_app(
 
 
 app = create_app()
-

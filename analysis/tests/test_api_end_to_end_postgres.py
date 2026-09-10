@@ -5,7 +5,7 @@ import os
 import pytest
 from api_postgres_test_data import persist_api_pipeline
 from fastapi.testclient import TestClient
-from run_api_test_data import HUBSPOT_ID, SALESFORCE_ID
+from run_api_test_data import SALESFORCE_ID
 
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
@@ -37,18 +37,10 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
         ready = client.get("/internal/v1/analysis/health/ready")
         history = client.get("/internal/v1/analysis/metric-snapshots?limit=100")
         snapshot = client.get(prefix)
-        overview = client.get(f"{prefix}/overview")
         runs = client.get(f"{prefix}/runs")
         run = client.get(f"{prefix}/runs/{first.run_id}")
-        brands = client.get(f"{prefix}/brands")
-        brand = client.get(f"{prefix}/brands/{SALESFORCE_ID}")
-        comparison = client.get(
-            f"{prefix}/comparisons",
-            params=[
-                ("entity_id", str(HUBSPOT_ID)),
-                ("entity_id", str(SALESFORCE_ID)),
-            ],
-        )
+        entities = client.get(f"{prefix}/entities")
+        entity = client.get(f"{prefix}/entities/{SALESFORCE_ID}")
         evidence = client.get(f"{prefix}/evidence?limit=100")
 
     assert live.json() == ready.json() == {"status": "ok"}
@@ -59,8 +51,6 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
     assert snapshot.json()["consolidated_analyses"][0]["analysis_id"] == str(
         first.consolidated_id
     )
-    assert overview.status_code == 200
-    assert overview.json()["coverage"]["eligible_probe_count"] == 1
     assert runs.status_code == 200
     assert runs.json()["items"][0]["run_id"] == str(first.run_id)
     assert run.status_code == 200
@@ -68,19 +58,15 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
     assert run.json()["component_provenance"]["recommendation"][
         "analysis_id"
     ] == str(first.atomic_ids["recommendation"])
-    assert brands.status_code == 200
-    assert {item["canonical_name"] for item in brands.json()["items"]} == {
+    assert entities.status_code == 200
+    assert {item["canonical_name"] for item in entities.json()["items"]} == {
         "HubSpot",
         "Salesforce",
     }
-    assert brand.status_code == 200
-    assert brand.json()["recommendation_examples"][0]["run_id"] == str(
+    assert entity.status_code == 200
+    assert entity.json()["recommendation_examples"][0]["run_id"] == str(
         first.run_id
     )
-    assert comparison.status_code == 200
-    assert comparison.json()["direct_ranking_observations"][0][
-        "ahead_entity_id"
-    ] == str(SALESFORCE_ID)
     assert evidence.status_code == 200
     assert {item["evidence_type"] for item in evidence.json()["items"]} == {
         "recommendation",
@@ -89,5 +75,4 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
         "ranking_relation",
         "citation",
     }
-
 

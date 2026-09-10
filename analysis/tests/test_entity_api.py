@@ -9,7 +9,6 @@ from api_test_data import (
 from fastapi.testclient import TestClient
 from run_api_test_data import (
     HUBSPOT_ID,
-    PIPEDRIVE_ID,
     SALESFORCE_ID,
     run_fixture,
 )
@@ -52,7 +51,7 @@ def _repository_for_fixture(run_number: int, *, third: bool = False):
     return fixture, repository
 
 
-def test_brand_list_projects_snapshot_metrics_and_canonical_names() -> None:
+def test_entity_list_projects_snapshot_metrics_and_canonical_names() -> None:
     first = run_fixture(91_001)
     second = run_fixture(91_002)
     payload = second.consolidated.document.copy()
@@ -79,7 +78,7 @@ def test_brand_list_projects_snapshot_metrics_and_canonical_names() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/brands"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/entities"
         )
 
     assert response.status_code == 200
@@ -100,7 +99,7 @@ def test_entity_detail_returns_traceable_unclustered_observations() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/entities/"
             f"{SALESFORCE_ID}"
         )
 
@@ -141,7 +140,7 @@ def test_entity_detail_returns_perception_without_clustering() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/entities/"
             f"{HUBSPOT_ID}"
         )
 
@@ -151,14 +150,14 @@ def test_entity_detail_returns_perception_without_clustering() -> None:
     assert "category" not in perceptions[0]
 
 
-def test_brand_not_monitored_by_snapshot_is_404() -> None:
+def test_entity_not_monitored_by_snapshot_is_404() -> None:
     fixture, repository = _repository_for_fixture(92_003)
 
     with _client(repository) as client:
         response = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/brands/"
+            f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/entities/"
             f"{uuid_from_int(999_999)}",
-            headers={"X-Request-ID": "missing-brand"},
+            headers={"X-Request-ID": "missing-entity"},
         )
 
     assert response.status_code == 404
@@ -166,12 +165,12 @@ def test_brand_not_monitored_by_snapshot_is_404() -> None:
         "error": {
             "code": "snapshot_entity_not_found",
             "message": "Entity was not found in the metric snapshot",
-            "request_id": "missing-brand",
+            "request_id": "missing-entity",
         }
     }
 
 
-def test_brand_list_rejects_inconsistent_canonical_names() -> None:
+def test_entity_list_rejects_inconsistent_canonical_names() -> None:
     first = run_fixture(92_004)
     second = run_fixture(92_005)
     payload = second.consolidated.document.copy()
@@ -198,80 +197,11 @@ def test_brand_list_rejects_inconsistent_canonical_names() -> None:
 
     with _client(repository) as client:
         response = client.get(
-            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/brands"
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/entities"
         )
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
-
-
-def test_comparison_preserves_request_order_for_two_or_three_brands() -> None:
-    fixture, repository = _repository_for_fixture(93_001, third=True)
-    endpoint = f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/comparisons"
-
-    with _client(repository) as client:
-        two = client.get(
-            endpoint,
-            params=[
-                ("entity_id", str(SALESFORCE_ID)),
-                ("entity_id", str(HUBSPOT_ID)),
-            ],
-        )
-        three = client.get(
-            endpoint,
-            params=[
-                ("entity_id", str(PIPEDRIVE_ID)),
-                ("entity_id", str(HUBSPOT_ID)),
-                ("entity_id", str(SALESFORCE_ID)),
-            ],
-        )
-
-    assert two.status_code == three.status_code == 200
-    assert [item["entity_id"] for item in two.json()["entities"]] == [
-        str(SALESFORCE_ID),
-        str(HUBSPOT_ID),
-    ]
-    assert two.json()["direct_ranking_observations"][0][
-        "ahead_entity_id"
-    ] == str(SALESFORCE_ID)
-    assert [item["entity_id"] for item in three.json()["entities"]] == [
-        str(PIPEDRIVE_ID),
-        str(HUBSPOT_ID),
-        str(SALESFORCE_ID),
-    ]
-
-
-def test_comparison_rejects_invalid_or_unmonitored_entity_selections() -> None:
-    fixture, repository = _repository_for_fixture(93_002)
-    endpoint = f"/internal/v1/analysis/metric-snapshots/{fixture.snapshot_id}/comparisons"
-
-    with _client(repository) as client:
-        too_few = client.get(
-            endpoint,
-            params={"entity_id": str(HUBSPOT_ID)},
-        )
-        duplicate = client.get(
-            endpoint,
-            params=[
-                ("entity_id", str(HUBSPOT_ID)),
-                ("entity_id", str(HUBSPOT_ID)),
-            ],
-        )
-        unmonitored = client.get(
-            endpoint,
-            params=[
-                ("entity_id", str(HUBSPOT_ID)),
-                ("entity_id", str(uuid_from_int(999_999))),
-            ],
-        )
-
-    assert too_few.status_code == 422
-    assert duplicate.status_code == 400
-    assert duplicate.json()["error"]["code"] == (
-        "invalid_comparison_selection"
-    )
-    assert unmonitored.status_code == 404
-    assert unmonitored.json()["error"]["code"] == "snapshot_entity_not_found"
 
 
 
