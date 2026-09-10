@@ -3,17 +3,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from agent_visibility_analysis.api.overview_service import (
-    NamedEntityMetric,
-    project_named_entity_metrics,
-)
-from agent_visibility_analysis.api.run_service import (
-    DashboardRunService,
+from agent_visibility_analysis.api.run_query_service import (
+    RunQueryService,
     SnapshotRunDetail,
 )
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
     ReadModelIntegrityError,
+    SnapshotQueryService,
+)
+from agent_visibility_analysis.api.snapshot_summary_service import (
+    NamedEntityMetric,
+    project_named_entity_metrics,
 )
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisComponentReference,
@@ -46,7 +46,7 @@ class AnalysisTrace:
 
 
 @dataclass(frozen=True)
-class BrandRunOccurrenceProjection:
+class EntityRunOccurrenceProjection:
     trace: AnalysisTrace
     normalization_id: UUID | None
     normalization_status: str
@@ -90,16 +90,16 @@ class CitationSupportProjection:
 
 
 @dataclass(frozen=True)
-class BrandCollection:
+class EntityCollection:
     snapshot_id: UUID
     items: tuple[NamedEntityMetric, ...]
 
 
 @dataclass(frozen=True)
-class BrandDetail:
+class EntityDetail:
     snapshot_id: UUID
-    brand: NamedEntityMetric
-    run_occurrences: tuple[BrandRunOccurrenceProjection, ...]
+    entity: NamedEntityMetric
+    run_occurrences: tuple[EntityRunOccurrenceProjection, ...]
     recommendation_examples: tuple[RecommendationExampleProjection, ...]
     perception_observations: tuple[PerceptionObservationProjection, ...]
     ranking_observations: tuple[RankingObservationProjection, ...]
@@ -108,50 +108,50 @@ class BrandDetail:
 
 
 @dataclass(frozen=True)
-class BrandComparison:
+class EntityComparison:
     snapshot_id: UUID
     entities: tuple[NamedEntityMetric, ...]
     direct_ranking_observations: tuple[RankingRelationProjection, ...]
 
 
-class DashboardBrandService:
+class EntityQueryService:
     MIN_COMPARISON_ENTITIES = 2
     MAX_COMPARISON_ENTITIES = 5
 
     def __init__(
         self,
-        snapshot_service: DashboardSnapshotService,
-        run_service: DashboardRunService,
+        snapshot_query_service: SnapshotQueryService,
+        run_query_service: RunQueryService,
     ) -> None:
-        self._snapshot_service = snapshot_service
-        self._run_service = run_service
+        self._snapshot_query_service = snapshot_query_service
+        self._run_query_service = run_query_service
 
-    def list_brands(self, snapshot_id: UUID) -> BrandCollection:
-        scope = self._snapshot_service.get_scope(snapshot_id)
-        return BrandCollection(
+    def list_entities(self, snapshot_id: UUID) -> EntityCollection:
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
+        return EntityCollection(
             snapshot_id=snapshot_id,
             items=project_named_entity_metrics(scope),
         )
 
-    def get_brand(self, snapshot_id: UUID, entity_id: UUID) -> BrandDetail:
-        scope = self._snapshot_service.get_scope(snapshot_id)
+    def get_entity(self, snapshot_id: UUID, entity_id: UUID) -> EntityDetail:
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
         metrics_by_id = {
             item.metrics.entity_id: item
             for item in project_named_entity_metrics(scope)
         }
-        brand = metrics_by_id.get(entity_id)
-        if brand is None:
+        entity = metrics_by_id.get(entity_id)
+        if entity is None:
             raise SnapshotEntityNotFoundError(str(entity_id))
         details = self._ordered_details(
-            self._run_service.load_scope_details(scope)
+            self._run_query_service.load_scope_details(scope)
         )
-        return self._project_brand(snapshot_id, entity_id, brand, details)
+        return self._project_entity(snapshot_id, entity_id, entity, details)
 
-    def compare(
+    def compare_entities(
         self,
         snapshot_id: UUID,
         entity_ids: list[UUID],
-    ) -> BrandComparison:
+    ) -> EntityComparison:
         if not (
             self.MIN_COMPARISON_ENTITIES
             <= len(entity_ids)
@@ -160,7 +160,7 @@ class DashboardBrandService:
             raise InvalidComparisonSelectionError(
                 "Select between two and five distinct entities"
             )
-        scope = self._snapshot_service.get_scope(snapshot_id)
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
         metrics_by_id = {
             item.metrics.entity_id: item
             for item in project_named_entity_metrics(scope)
@@ -176,7 +176,7 @@ class DashboardBrandService:
         selected = set(entity_ids)
         observations: list[RankingRelationProjection] = []
         for detail in self._ordered_details(
-            self._run_service.load_scope_details(scope)
+            self._run_query_service.load_scope_details(scope)
         ):
             ranking_source = detail.context.consolidated.document.sources.ranking
             trace = self._trace(detail, ranking_source)
@@ -191,20 +191,20 @@ class DashboardBrandService:
                             relation=relation,
                         )
                     )
-        return BrandComparison(
+        return EntityComparison(
             snapshot_id=snapshot_id,
             entities=tuple(metrics_by_id[entity_id] for entity_id in entity_ids),
             direct_ranking_observations=tuple(observations),
         )
 
-    def _project_brand(
+    def _project_entity(
         self,
         snapshot_id: UUID,
         entity_id: UUID,
-        brand: NamedEntityMetric,
+        entity_metric: NamedEntityMetric,
         details: tuple[SnapshotRunDetail, ...],
-    ) -> BrandDetail:
-        occurrences: list[BrandRunOccurrenceProjection] = []
+    ) -> EntityDetail:
+        occurrences: list[EntityRunOccurrenceProjection] = []
         recommendations: list[RecommendationExampleProjection] = []
         perceptions: list[PerceptionObservationProjection] = []
         rankings: list[RankingObservationProjection] = []
@@ -213,7 +213,7 @@ class DashboardBrandService:
 
         for detail in details:
             consolidated = detail.context.consolidated.document
-            entity = next(
+            observation = next(
                 (
                     item
                     for item in consolidated.entities
@@ -221,21 +221,21 @@ class DashboardBrandService:
                 ),
                 None,
             )
-            if entity is None:
+            if observation is None:
                 continue
             mention_trace = self._trace(
                 detail,
                 consolidated.sources.entity_mention,
             )
             occurrences.append(
-                BrandRunOccurrenceProjection(
+                EntityRunOccurrenceProjection(
                     trace=mention_trace,
                     normalization_id=consolidated.normalization_id,
                     normalization_status=consolidated.normalization_status.value,
-                    mentioned=entity.mention.mentioned,
-                    recommendation=entity.recommendation,
-                    ranking_position=entity.ranking.position,
-                    citation_support_count=len(entity.citation_support_indices),
+                    mentioned=observation.mention.mentioned,
+                    recommendation=observation.recommendation,
+                    ranking_position=observation.ranking.position,
+                    citation_support_count=len(observation.citation_support_indices),
                 )
             )
 
@@ -246,10 +246,10 @@ class DashboardBrandService:
             recommendations.extend(
                 RecommendationExampleProjection(
                     trace=recommendation_trace,
-                    recommendation=entity.recommendation,
+                    recommendation=observation.recommendation,
                     evidence=evidence,
                 )
-                for evidence in entity.recommendation.evidence
+                for evidence in observation.recommendation.evidence
             )
             perception_trace = self._trace(
                 detail,
@@ -260,17 +260,17 @@ class DashboardBrandService:
                     trace=perception_trace,
                     evidence=evidence,
                 )
-                for evidence in entity.perception.perceptions
+                for evidence in observation.perception.perceptions
             )
-            if entity.ranking.position is not None:
+            if observation.ranking.position is not None:
                 rankings.append(
                     RankingObservationProjection(
                         trace=self._trace(
                             detail,
                             consolidated.sources.ranking,
                         ),
-                        position=entity.ranking.position,
-                        evidence=tuple(entity.ranking.evidence),
+                        position=observation.ranking.position,
+                        evidence=tuple(observation.ranking.evidence),
                     )
                 )
             ranking_trace = self._trace(
@@ -315,9 +315,9 @@ class DashboardBrandService:
                     )
                 )
 
-        return BrandDetail(
+        return EntityDetail(
             snapshot_id=snapshot_id,
-            brand=brand,
+            entity=entity_metric,
             run_occurrences=tuple(occurrences),
             recommendation_examples=tuple(recommendations),
             perception_observations=tuple(perceptions),
@@ -349,7 +349,7 @@ class DashboardBrandService:
         consolidated = detail.context.consolidated
         return AnalysisTrace(
             run_id=consolidated.document.run_id,
-            consolidated_analysis=DashboardBrandService._reference(
+            consolidated_analysis=EntityQueryService._reference(
                 consolidated.persisted
             ),
             source_analysis=source,
@@ -367,10 +367,10 @@ class DashboardBrandService:
 
 
 __all__ = [
-    "BrandCollection",
-    "BrandComparison",
-    "BrandDetail",
-    "DashboardBrandService",
+    "EntityCollection",
+    "EntityComparison",
+    "EntityDetail",
+    "EntityQueryService",
     "InvalidComparisonSelectionError",
     "SnapshotEntityNotFoundError",
 ]

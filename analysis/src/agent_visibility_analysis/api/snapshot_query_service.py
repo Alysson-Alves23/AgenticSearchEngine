@@ -36,7 +36,7 @@ class ReadModelIntegrityError(RuntimeError):
     """Persisted evidence cannot form the requested audited read model."""
 
 
-class DashboardSnapshotReader(Protocol):
+class AnalysisSnapshotReader(Protocol):
     def find_metric_snapshot(
         self,
         snapshot_id: UUID,
@@ -68,7 +68,7 @@ class ValidatedConsolidatedAnalysis:
 
 
 @dataclass(frozen=True)
-class DashboardSnapshotScope:
+class AnalysisSnapshotScope:
     snapshot: ValidatedMetricSnapshot
     consolidated: tuple[ValidatedConsolidatedAnalysis, ...]
 
@@ -79,8 +79,8 @@ class MetricSnapshotHistoryPage:
     next_cursor: str | None
 
 
-class DashboardSnapshotService:
-    def __init__(self, repository: DashboardSnapshotReader) -> None:
+class SnapshotQueryService:
+    def __init__(self, repository: AnalysisSnapshotReader) -> None:
         self._repository = repository
 
     def list_snapshots(
@@ -119,7 +119,7 @@ class DashboardSnapshotService:
             next_cursor=next_cursor,
         )
 
-    def get_scope(self, snapshot_id: UUID) -> DashboardSnapshotScope:
+    def get_scope(self, snapshot_id: UUID) -> AnalysisSnapshotScope:
         try:
             persisted_snapshot = self._repository.find_metric_snapshot(
                 snapshot_id
@@ -158,7 +158,7 @@ class DashboardSnapshotService:
                 )
             seen_runs.add(validated.document.run_id)
             consolidated.append(validated)
-        return DashboardSnapshotScope(
+        return AnalysisSnapshotScope(
             snapshot=snapshot,
             consolidated=tuple(consolidated),
         )
@@ -237,11 +237,13 @@ class DashboardSnapshotService:
 
 
 __all__ = [
-    "DashboardSnapshotScope",
-    "DashboardSnapshotService",
+    "AnalysisSnapshotScope",
     "MetricSnapshotHistoryPage",
     "MetricSnapshotNotFoundError",
     "ReadModelIntegrityError",
+    "SnapshotQueryService",
     "ValidatedConsolidatedAnalysis",
     "ValidatedMetricSnapshot",
 ]
+
+

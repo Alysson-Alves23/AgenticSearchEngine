@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotScope,
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
+    AnalysisSnapshotScope,
     ReadModelIntegrityError,
+    SnapshotQueryService,
     ValidatedMetricSnapshot,
 )
 from agent_visibility_analysis.metrics.model import (
@@ -22,21 +22,21 @@ class NamedEntityMetric:
 
 
 @dataclass(frozen=True)
-class DashboardOverview:
+class SnapshotSummary:
     snapshot: ValidatedMetricSnapshot
     coverage: MetricCoverage
     entities: tuple[NamedEntityMetric, ...]
 
 
-class DashboardOverviewService:
+class SnapshotSummaryQueryService:
     """Project one persisted MetricSnapshot without recalculating metrics."""
 
-    def __init__(self, snapshot_service: DashboardSnapshotService) -> None:
-        self._snapshot_service = snapshot_service
+    def __init__(self, snapshot_query_service: SnapshotQueryService) -> None:
+        self._snapshot_query_service = snapshot_query_service
 
-    def get_overview(self, snapshot_id: UUID) -> DashboardOverview:
-        scope = self._snapshot_service.get_scope(snapshot_id)
-        return DashboardOverview(
+    def get_overview(self, snapshot_id: UUID) -> SnapshotSummary:
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
+        return SnapshotSummary(
             snapshot=scope.snapshot,
             coverage=scope.snapshot.document.coverage,
             entities=project_named_entity_metrics(scope),
@@ -44,7 +44,7 @@ class DashboardOverviewService:
 
 
 def project_named_entity_metrics(
-    scope: DashboardSnapshotScope,
+    scope: AnalysisSnapshotScope,
 ) -> tuple[NamedEntityMetric, ...]:
     canonical_names: dict[UUID, str] = {}
     for consolidated in scope.consolidated:
@@ -90,8 +90,9 @@ def project_named_entity_metrics(
 
 
 __all__ = [
-    "DashboardOverview",
-    "DashboardOverviewService",
     "NamedEntityMetric",
+    "SnapshotSummary",
+    "SnapshotSummaryQueryService",
     "project_named_entity_metrics",
 ]
+

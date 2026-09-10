@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 from api_test_data import (
-    MemoryDashboardReadRepository,
+    MemoryAnalysisReadRepository,
     consolidated_document,
     persisted_consolidated,
     persisted_snapshot,
@@ -15,9 +15,9 @@ from fastapi.testclient import TestClient
 from test_api_foundation import FakeDatabase, settings
 
 from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
     ReadModelIntegrityError,
+    SnapshotQueryService,
 )
 from agent_visibility_analysis.metrics.model import (
     MetricCoverage,
@@ -32,12 +32,12 @@ from agent_visibility_analysis.probe_analysis.model import (
 )
 
 
-def client_for(repository: MemoryDashboardReadRepository) -> TestClient:
+def client_for(repository: MemoryAnalysisReadRepository) -> TestClient:
     return TestClient(
         create_app(
             settings=settings(),
             database=FakeDatabase(),
-            snapshot_service=DashboardSnapshotService(repository),
+            snapshot_query_service=SnapshotQueryService(repository),
         ),
         raise_server_exceptions=False,
     )
@@ -47,7 +47,7 @@ def test_snapshot_detail_validates_scope_and_uses_one_batch_read() -> None:
     first = persisted_consolidated(101, consolidated_document(1))
     second = persisted_consolidated(102, consolidated_document(2))
     snapshot = persisted_snapshot(201, [first, second])
-    repository = MemoryDashboardReadRepository([snapshot], [first, second])
+    repository = MemoryAnalysisReadRepository([snapshot], [first, second])
 
     with client_for(repository) as client:
         response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}")
@@ -73,7 +73,7 @@ def test_snapshot_detail_validates_scope_and_uses_one_batch_read() -> None:
 
 
 def test_snapshot_not_found_has_specific_error_contract() -> None:
-    repository = MemoryDashboardReadRepository([], [])
+    repository = MemoryAnalysisReadRepository([], [])
     with client_for(repository) as client:
         response = client.get(
             f"/api/v1/metric-snapshots/{uuid_from_int(999)}",
@@ -94,7 +94,7 @@ def test_snapshot_document_hash_mismatch_is_integrity_error() -> None:
     analysis = persisted_consolidated(101, consolidated_document(1))
     snapshot = persisted_snapshot(201, [analysis])
     corrupted = replace(snapshot, document_sha256="f" * 64)
-    repository = MemoryDashboardReadRepository([corrupted], [analysis])
+    repository = MemoryAnalysisReadRepository([corrupted], [analysis])
 
     with client_for(repository) as client:
         response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}")
@@ -109,7 +109,7 @@ def test_snapshot_scope_hash_mismatch_is_integrity_error() -> None:
     payload = dict(snapshot.document)
     payload["scope_sha256"] = "f" * 64
     corrupted = replace(snapshot, document=payload, document_sha256="e" * 64)
-    repository = MemoryDashboardReadRepository([corrupted], [analysis])
+    repository = MemoryAnalysisReadRepository([corrupted], [analysis])
 
     with client_for(repository) as client:
         response = client.get(f"/api/v1/metric-snapshots/{snapshot.id}")
@@ -121,10 +121,10 @@ def test_snapshot_scope_hash_mismatch_is_integrity_error() -> None:
 def test_missing_consolidated_is_integrity_error() -> None:
     analysis = persisted_consolidated(101, consolidated_document(1))
     snapshot = persisted_snapshot(201, [analysis])
-    repository = MemoryDashboardReadRepository([snapshot], [])
+    repository = MemoryAnalysisReadRepository([snapshot], [])
 
     with pytest.raises(ReadModelIntegrityError, match="missing=1"):
-        DashboardSnapshotService(repository).get_scope(snapshot.id)
+        SnapshotQueryService(repository).get_scope(snapshot.id)
 
 
 @pytest.mark.parametrize("corruption", ["hash", "type"])
@@ -137,10 +137,10 @@ def test_consolidated_reference_mismatch_is_integrity_error(
         analysis = replace(analysis, document_sha256="f" * 64)
     else:
         analysis = replace(analysis, analysis_type="recommendation")
-    repository = MemoryDashboardReadRepository([snapshot], [analysis])
+    repository = MemoryAnalysisReadRepository([snapshot], [analysis])
 
     with pytest.raises(ReadModelIntegrityError):
-        DashboardSnapshotService(repository).get_scope(snapshot.id)
+        SnapshotQueryService(repository).get_scope(snapshot.id)
 
 
 def test_duplicate_run_across_consolidated_documents_is_rejected() -> None:
@@ -181,10 +181,10 @@ def test_duplicate_run_across_consolidated_documents_is_rejected() -> None:
         document=document.model_dump(mode="json"),
         document_sha256=canonical_document_sha256(document),
     )
-    repository = MemoryDashboardReadRepository([snapshot], [first, second])
+    repository = MemoryAnalysisReadRepository([snapshot], [first, second])
 
     with pytest.raises(ReadModelIntegrityError, match="one run"):
-        DashboardSnapshotService(repository).get_scope(snapshot.id)
+        SnapshotQueryService(repository).get_scope(snapshot.id)
 
 
 def test_consolidated_document_hash_is_recomputed() -> None:
@@ -193,10 +193,10 @@ def test_consolidated_document_hash_is_recomputed() -> None:
     document = dict(analysis.document)
     document["language"] = "en-US"
     corrupted = replace(analysis, document=document)
-    repository = MemoryDashboardReadRepository([snapshot], [corrupted])
+    repository = MemoryAnalysisReadRepository([snapshot], [corrupted])
 
     with pytest.raises(ReadModelIntegrityError, match="document hash"):
-        DashboardSnapshotService(repository).get_scope(snapshot.id)
+        SnapshotQueryService(repository).get_scope(snapshot.id)
 
 
 def test_snapshot_history_uses_deterministic_keyset_pagination() -> None:
@@ -242,20 +242,20 @@ def test_snapshot_rejects_duplicate_consolidated_ids() -> None:
     references = list(payload["consolidated_analyses"])
     payload["consolidated_analyses"] = [references[0], references[0]]
     corrupted = replace(snapshot, document=payload)
-    repository = MemoryDashboardReadRepository([corrupted], [analysis])
+    repository = MemoryAnalysisReadRepository([corrupted], [analysis])
 
     with pytest.raises(ReadModelIntegrityError, match="document is invalid"):
-        DashboardSnapshotService(repository).get_scope(snapshot.id)
+        SnapshotQueryService(repository).get_scope(snapshot.id)
 
 
 def test_consolidated_row_metadata_must_match_document() -> None:
     analysis = persisted_consolidated(101, consolidated_document(1))
     snapshot = persisted_snapshot(201, [analysis])
     mismatched = replace(analysis, run_id=uuid_from_int(999))
-    repository = MemoryDashboardReadRepository([snapshot], [mismatched])
+    repository = MemoryAnalysisReadRepository([snapshot], [mismatched])
 
     with pytest.raises(ReadModelIntegrityError, match="run metadata"):
-        DashboardSnapshotService(repository).get_scope(snapshot.id)
+        SnapshotQueryService(repository).get_scope(snapshot.id)
 
 
 def test_reference_sha_is_literal_persisted_document_hash() -> None:
@@ -267,3 +267,5 @@ def test_reference_sha_is_literal_persisted_document_hash() -> None:
     )
 
     assert reference.document_sha256 == canonical_document_sha256(parsed)
+
+

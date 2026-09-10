@@ -14,13 +14,13 @@ from agent_visibility_analysis.api.pagination import (
     decode_evidence_cursor,
     encode_evidence_cursor,
 )
-from agent_visibility_analysis.api.run_service import (
-    DashboardRunService,
+from agent_visibility_analysis.api.run_query_service import (
+    RunQueryService,
     SnapshotRunDetail,
 )
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
     ReadModelIntegrityError,
+    SnapshotQueryService,
 )
 from agent_visibility_analysis.probe_analysis.model import (
     AnalysisComponentReference,
@@ -89,17 +89,17 @@ class EvidencePage:
     next_cursor: str | None
 
 
-class DashboardEvidenceService:
+class EvidenceQueryService:
     MAX_SCOPE_RUNS = 2_000
     MAX_EVIDENCE_PER_RUN = 10_000
 
     def __init__(
         self,
-        snapshot_service: DashboardSnapshotService,
-        run_service: DashboardRunService,
+        snapshot_query_service: SnapshotQueryService,
+        run_query_service: RunQueryService,
     ) -> None:
-        self._snapshot_service = snapshot_service
-        self._run_service = run_service
+        self._snapshot_query_service = snapshot_query_service
+        self._run_query_service = run_query_service
 
     def list_evidence(
         self,
@@ -109,7 +109,7 @@ class DashboardEvidenceService:
         cursor: str | None,
         filters: EvidenceFilters,
     ) -> EvidencePage:
-        scope = self._snapshot_service.get_scope(snapshot_id)
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
         if len(scope.consolidated) > self.MAX_SCOPE_RUNS:
             raise EvidenceScopeTooLargeError(
                 "Snapshot exceeds the v1 evidence projection run limit"
@@ -125,7 +125,7 @@ class DashboardEvidenceService:
             )
 
         details = sorted(
-            self._run_service.load_scope_details(scope),
+            self._run_query_service.load_scope_details(scope),
             key=lambda item: (
                 item.context.capture.created_at,
                 item.context.capture.id,
@@ -498,9 +498,11 @@ class DashboardEvidenceService:
 
 
 __all__ = [
-    "DashboardEvidenceService",
     "EvidenceFilters",
     "EvidencePage",
     "EvidenceProjection",
+    "EvidenceQueryService",
     "EvidenceScopeTooLargeError",
 ]
+
+

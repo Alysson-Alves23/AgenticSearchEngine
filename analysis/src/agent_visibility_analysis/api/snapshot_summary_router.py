@@ -5,14 +5,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from agent_visibility_analysis.api.dependencies import get_overview_service
+from agent_visibility_analysis.api.dependencies import get_snapshot_summary_service
 from agent_visibility_analysis.api.models import (
-    DashboardOverviewResponse,
-    OverviewEntityMetricSummary,
+    EntityMetricSummary,
     OverviewSnapshotMetadata,
+    SnapshotSummaryResponse,
 )
-from agent_visibility_analysis.api.overview_service import (
-    DashboardOverviewService,
+from agent_visibility_analysis.api.snapshot_summary_service import (
+    SnapshotSummaryQueryService,
 )
 
 router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["overview"])
@@ -20,19 +20,19 @@ router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["overview"])
 
 @router.get(
     "/{snapshot_id}/overview",
-    response_model=DashboardOverviewResponse,
+    response_model=SnapshotSummaryResponse,
 )
 def get_dashboard_overview(
     snapshot_id: UUID,
     service: Annotated[
-        DashboardOverviewService,
-        Depends(get_overview_service),
+        SnapshotSummaryQueryService,
+        Depends(get_snapshot_summary_service),
     ],
-) -> DashboardOverviewResponse:
+) -> SnapshotSummaryResponse:
     overview = service.get_overview(snapshot_id)
     persisted = overview.snapshot.persisted
     document = overview.snapshot.document
-    return DashboardOverviewResponse(
+    return SnapshotSummaryResponse(
         snapshot=OverviewSnapshotMetadata(
             id=persisted.id,
             created_at=persisted.created_at,
@@ -45,7 +45,7 @@ def get_dashboard_overview(
         ),
         coverage=overview.coverage,
         entities=[
-            OverviewEntityMetricSummary(
+            EntityMetricSummary(
                 canonical_name=item.canonical_name,
                 **item.metrics.model_dump(),
             )
@@ -55,3 +55,5 @@ def get_dashboard_overview(
 
 
 __all__ = ["router"]
+
+

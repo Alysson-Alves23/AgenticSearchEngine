@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from agent_visibility_analysis.api.dependencies import get_run_service
+from agent_visibility_analysis.api.dependencies import get_run_query_service
 from agent_visibility_analysis.api.models import (
     AnalysisComponentProvenanceResponse,
     CaptureRunMetadataResponse,
@@ -15,8 +15,8 @@ from agent_visibility_analysis.api.models import (
     SnapshotRunHistoryResponse,
     SnapshotRunListItem,
 )
-from agent_visibility_analysis.api.run_service import (
-    DashboardRunService,
+from agent_visibility_analysis.api.run_query_service import (
+    RunQueryService,
     SnapshotRunDetail,
     SnapshotRunSummary,
 )
@@ -59,7 +59,7 @@ def _provenance(
 @router.get("", response_model=SnapshotRunHistoryResponse)
 def list_snapshot_runs(
     snapshot_id: UUID,
-    service: Annotated[DashboardRunService, Depends(get_run_service)],
+    service: Annotated[RunQueryService, Depends(get_run_query_service)],
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: str | None = None,
     provider: str | None = None,
@@ -88,7 +88,7 @@ def list_snapshot_runs(
 def get_snapshot_run(
     snapshot_id: UUID,
     run_id: UUID,
-    service: Annotated[DashboardRunService, Depends(get_run_service)],
+    service: Annotated[RunQueryService, Depends(get_run_query_service)],
 ) -> SnapshotRunDetailResponse:
     detail = service.get_run(snapshot_id, run_id)
     return _detail_response(detail)
@@ -176,3 +176,5 @@ def _detail_response(detail: SnapshotRunDetail) -> SnapshotRunDetailResponse:
             citation_attribution=_provenance(atomic.citation_attribution[0]),
         ),
     )
+
+

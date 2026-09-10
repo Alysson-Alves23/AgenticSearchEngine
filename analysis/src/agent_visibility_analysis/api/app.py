@@ -13,15 +13,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHttpException
 from starlette.middleware.base import RequestResponseEndpoint
 
-from agent_visibility_analysis.api.brand_router import router as brand_router
-from agent_visibility_analysis.api.brand_service import (
-    DashboardBrandService,
-    InvalidComparisonSelectionError,
-    SnapshotEntityNotFoundError,
-)
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.api.database import Database, build_database
 from agent_visibility_analysis.api.dependencies import get_database
+from agent_visibility_analysis.api.entity_router import router as entity_router
+from agent_visibility_analysis.api.entity_service import (
+    EntityQueryService,
+    InvalidComparisonSelectionError,
+    SnapshotEntityNotFoundError,
+)
 from agent_visibility_analysis.api.errors import (
     ApiError,
     handle_api_error,
@@ -36,29 +36,31 @@ from agent_visibility_analysis.api.errors import (
     handle_unexpected_error,
     handle_validation_error,
 )
-from agent_visibility_analysis.api.evidence_router import router as evidence_router
-from agent_visibility_analysis.api.evidence_service import (
-    DashboardEvidenceService,
+from agent_visibility_analysis.api.evidence_query_service import (
+    EvidenceQueryService,
     EvidenceScopeTooLargeError,
 )
+from agent_visibility_analysis.api.evidence_router import router as evidence_router
 from agent_visibility_analysis.api.logging import configure_logging
 from agent_visibility_analysis.api.models import HealthResponse
-from agent_visibility_analysis.api.overview_router import router as overview_router
-from agent_visibility_analysis.api.overview_service import (
-    DashboardOverviewService,
-)
 from agent_visibility_analysis.api.pagination import InvalidCursorError
-from agent_visibility_analysis.api.read_repository import DashboardReadRepository
-from agent_visibility_analysis.api.run_router import router as run_router
-from agent_visibility_analysis.api.run_service import (
-    DashboardRunService,
+from agent_visibility_analysis.api.read_repository import AnalysisReadRepository
+from agent_visibility_analysis.api.run_query_service import (
+    RunQueryService,
     SnapshotRunNotFoundError,
 )
-from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.run_router import router as run_router
+from agent_visibility_analysis.api.snapshot_query_service import (
     MetricSnapshotNotFoundError,
     ReadModelIntegrityError,
+    SnapshotQueryService,
+)
+from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
+from agent_visibility_analysis.api.snapshot_summary_router import (
+    router as snapshot_summary_router,
+)
+from agent_visibility_analysis.api.snapshot_summary_service import (
+    SnapshotSummaryQueryService,
 )
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -69,32 +71,32 @@ def create_app(
     *,
     settings: ApiSettings | None = None,
     database: Database | None = None,
-    snapshot_service: DashboardSnapshotService | None = None,
-    run_service: DashboardRunService | None = None,
-    overview_service: DashboardOverviewService | None = None,
-    brand_service: DashboardBrandService | None = None,
-    evidence_service: DashboardEvidenceService | None = None,
+    snapshot_query_service: SnapshotQueryService | None = None,
+    run_query_service: RunQueryService | None = None,
+    snapshot_summary_service: SnapshotSummaryQueryService | None = None,
+    entity_service: EntityQueryService | None = None,
+    evidence_query_service: EvidenceQueryService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
-    read_repository = DashboardReadRepository(resolved_database)
-    resolved_snapshot_service = snapshot_service or DashboardSnapshotService(
+    read_repository = AnalysisReadRepository(resolved_database)
+    resolved_snapshot_query_service = snapshot_query_service or SnapshotQueryService(
         read_repository
     )
-    resolved_run_service = run_service or DashboardRunService(
-        resolved_snapshot_service,
+    resolved_run_query_service = run_query_service or RunQueryService(
+        resolved_snapshot_query_service,
         read_repository,
     )
-    resolved_overview_service = overview_service or DashboardOverviewService(
-        resolved_snapshot_service
+    resolved_snapshot_summary_service = snapshot_summary_service or SnapshotSummaryQueryService(
+        resolved_snapshot_query_service
     )
-    resolved_brand_service = brand_service or DashboardBrandService(
-        resolved_snapshot_service,
-        resolved_run_service,
+    resolved_entity_service = entity_service or EntityQueryService(
+        resolved_snapshot_query_service,
+        resolved_run_query_service,
     )
-    resolved_evidence_service = evidence_service or DashboardEvidenceService(
-        resolved_snapshot_service,
-        resolved_run_service,
+    resolved_evidence_query_service = evidence_query_service or EvidenceQueryService(
+        resolved_snapshot_query_service,
+        resolved_run_query_service,
     )
     logger = configure_logging()
 
@@ -113,11 +115,11 @@ def create_app(
     )
     application.state.settings = resolved_settings
     application.state.database = resolved_database
-    application.state.snapshot_service = resolved_snapshot_service
-    application.state.run_service = resolved_run_service
-    application.state.overview_service = resolved_overview_service
-    application.state.brand_service = resolved_brand_service
-    application.state.evidence_service = resolved_evidence_service
+    application.state.snapshot_query_service = resolved_snapshot_query_service
+    application.state.run_query_service = resolved_run_query_service
+    application.state.snapshot_summary_service = resolved_snapshot_summary_service
+    application.state.entity_service = resolved_entity_service
+    application.state.evidence_query_service = resolved_evidence_query_service
     application.state.logger = logger
 
     application.add_middleware(
@@ -216,11 +218,13 @@ def create_app(
 
     application.include_router(snapshot_router)
     application.include_router(run_router)
-    application.include_router(overview_router)
-    application.include_router(brand_router)
+    application.include_router(snapshot_summary_router)
+    application.include_router(entity_router)
     application.include_router(evidence_router)
 
     return application
 
 
 app = create_app()
+
+

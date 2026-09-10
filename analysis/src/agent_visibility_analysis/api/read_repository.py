@@ -55,7 +55,7 @@ class CaptureRunRead:
     created_at: datetime
 
 
-class DashboardReadRepository:
+class AnalysisReadRepository:
     """Parameterized batch reads for one explicit dashboard snapshot scope."""
 
     def __init__(self, database: Database) -> None:
@@ -305,9 +305,11 @@ class DashboardReadRepository:
 
 
 __all__ = [
+    "AnalysisReadRepository",
     "CaptureRunRead",
-    "DashboardReadRepository",
     "PersistedMetricSnapshotPage",
     "PersistedNormalizationRead",
     "ReadRepositoryDataError",
 ]
+
+

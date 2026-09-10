@@ -14,12 +14,12 @@ from test_api_foundation import FakeDatabase, settings
 from test_run_api import client_for_runs, repository_for_runs
 
 from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.evidence_service import (
-    DashboardEvidenceService,
+from agent_visibility_analysis.api.evidence_query_service import (
+    EvidenceQueryService,
 )
-from agent_visibility_analysis.api.run_service import DashboardRunService
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.run_query_service import RunQueryService
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
 )
 from agent_visibility_analysis.metrics.model import canonical_document_sha256
 from agent_visibility_analysis.normalization.model import (
@@ -273,16 +273,16 @@ def test_citation_evidence_preserves_multiple_sources_and_unattributed_support()
 def test_evidence_projection_enforces_explicit_scope_bound() -> None:
     fixture = run_fixture(105_001)
     repository, snapshot = repository_for_runs([fixture])
-    snapshot_service = DashboardSnapshotService(repository)
-    run_service = DashboardRunService(snapshot_service, repository)
-    evidence_service = DashboardEvidenceService(snapshot_service, run_service)
-    evidence_service.MAX_SCOPE_RUNS = 0
+    snapshot_query_service = SnapshotQueryService(repository)
+    run_query_service = RunQueryService(snapshot_query_service, repository)
+    evidence_query_service = EvidenceQueryService(snapshot_query_service, run_query_service)
+    evidence_query_service.MAX_SCOPE_RUNS = 0
     app = create_app(
         settings=settings(),
         database=FakeDatabase(),
-        snapshot_service=snapshot_service,
-        run_service=run_service,
-        evidence_service=evidence_service,
+        snapshot_query_service=snapshot_query_service,
+        run_query_service=run_query_service,
+        evidence_query_service=evidence_query_service,
     )
 
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -319,3 +319,5 @@ def test_evidence_library_rejects_non_literal_unicode_span() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
+
+

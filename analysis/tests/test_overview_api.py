@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from api_test_data import (
-    MemoryDashboardReadRepository,
+    MemoryAnalysisReadRepository,
     persisted_consolidated,
     persisted_snapshot,
     uuid_from_int,
@@ -13,8 +13,8 @@ from run_api_test_data import HUBSPOT_ID, SALESFORCE_ID, run_fixture
 from test_api_foundation import FakeDatabase, settings
 
 from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
 )
 from agent_visibility_analysis.metrics.model import (
     MetricSnapshot,
@@ -27,14 +27,14 @@ from agent_visibility_analysis.probe_analysis.model import (
 
 
 def _client(
-    repository: MemoryDashboardReadRepository,
+    repository: MemoryAnalysisReadRepository,
 ) -> TestClient:
-    snapshot_service = DashboardSnapshotService(repository)
+    snapshot_query_service = SnapshotQueryService(repository)
     return TestClient(
         create_app(
             settings=settings(),
             database=FakeDatabase(),
-            snapshot_service=snapshot_service,
+            snapshot_query_service=snapshot_query_service,
         ),
         raise_server_exceptions=False,
     )
@@ -47,7 +47,7 @@ def test_overview_projects_persisted_coverage_names_and_metric_ratios() -> None:
         81_999,
         [first.consolidated, second.consolidated],
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [snapshot],
         [first.consolidated, second.consolidated],
     )
@@ -115,7 +115,7 @@ def test_overview_rejects_conflicting_canonical_names() -> None:
         82_999,
         [first.consolidated, conflicting],
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [snapshot],
         [first.consolidated, conflicting],
     )
@@ -131,7 +131,7 @@ def test_overview_rejects_conflicting_canonical_names() -> None:
 
 def test_overview_supports_an_empty_snapshot_scope() -> None:
     snapshot = persisted_snapshot(83_999, [])
-    repository = MemoryDashboardReadRepository([snapshot], [])
+    repository = MemoryAnalysisReadRepository([snapshot], [])
 
     with _client(repository) as client:
         response = client.get(
@@ -153,7 +153,7 @@ def test_overview_preserves_exclusion_accounting_from_snapshot() -> None:
         84_999,
         [eligible.consolidated, excluded.consolidated],
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [snapshot],
         [eligible.consolidated, excluded.consolidated],
     )
@@ -172,7 +172,7 @@ def test_overview_preserves_exclusion_accounting_from_snapshot() -> None:
 
 def test_overview_is_deterministic_for_the_same_persisted_snapshot() -> None:
     fixture = run_fixture(85_001)
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [fixture.snapshot],
         [fixture.consolidated],
     )
@@ -201,7 +201,7 @@ def test_overview_rejects_metric_entity_without_a_scope_name() -> None:
         document=document,
         document_sha256=canonical_document_sha256(parsed),
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [corrupted],
         [fixture.consolidated],
     )
@@ -213,3 +213,5 @@ def test_overview_rejects_metric_entity_without_a_scope_name() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
+
+

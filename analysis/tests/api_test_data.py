@@ -138,7 +138,7 @@ def persisted_snapshot(
     )
 
 
-class MemoryDashboardReadRepository:
+class MemoryAnalysisReadRepository:
     def __init__(
         self,
         snapshots: list[PersistedMetricSnapshot],
@@ -224,7 +224,7 @@ class MemoryDashboardReadRepository:
         }
 
 
-def three_snapshot_repository() -> MemoryDashboardReadRepository:
+def three_snapshot_repository() -> MemoryAnalysisReadRepository:
     base_time = datetime(2026, 1, 1, tzinfo=UTC)
     analyses = [
         persisted_consolidated(100 + index, consolidated_document(index))
@@ -238,7 +238,7 @@ def three_snapshot_repository() -> MemoryDashboardReadRepository:
         )
         for index in range(1, 4)
     ]
-    return MemoryDashboardReadRepository(snapshots, analyses)
+    return MemoryAnalysisReadRepository(snapshots, analyses)
 
 
 def replace_snapshot_document(
@@ -262,3 +262,5 @@ def replace_snapshot_document(
         document=payload,
         document_sha256=document_sha256,
     )
+
+

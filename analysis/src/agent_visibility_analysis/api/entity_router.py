@@ -5,34 +5,34 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from agent_visibility_analysis.api.brand_service import (
+from agent_visibility_analysis.api.dependencies import get_entity_service
+from agent_visibility_analysis.api.entity_service import (
     AnalysisTrace,
-    BrandDetail,
-    DashboardBrandService,
+    EntityDetail,
+    EntityQueryService,
     RankingRelationProjection,
 )
-from agent_visibility_analysis.api.dependencies import get_brand_service
 from agent_visibility_analysis.api.models import (
     AnalysisEvidenceTrace,
-    BrandCitationSupportObservation,
-    BrandComparisonResponse,
-    BrandDetailResponse,
-    BrandListResponse,
-    BrandPerceptionObservation,
-    BrandRankingObservation,
-    BrandRankingRelationObservation,
-    BrandRecommendationExample,
-    BrandRunOccurrence,
-    ComparisonRankingObservation,
-    OverviewEntityMetricSummary,
+    EntityCitationSupportObservation,
+    EntityComparisonRankingObservation,
+    EntityComparisonResponse,
+    EntityDetailResponse,
+    EntityListResponse,
+    EntityMetricSummary,
+    EntityPerceptionObservation,
+    EntityRankingObservation,
+    EntityRankingRelationObservation,
+    EntityRecommendationExample,
+    EntityRunOccurrence,
 )
-from agent_visibility_analysis.api.overview_service import NamedEntityMetric
+from agent_visibility_analysis.api.snapshot_summary_service import NamedEntityMetric
 
-router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["brands"])
+router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["entities"])
 
 
-def _brand(item: NamedEntityMetric) -> OverviewEntityMetricSummary:
-    return OverviewEntityMetricSummary(
+def _entity(item: NamedEntityMetric) -> EntityMetricSummary:
+    return EntityMetricSummary(
         canonical_name=item.canonical_name,
         **item.metrics.model_dump(),
     )
@@ -48,8 +48,8 @@ def _trace(trace: AnalysisTrace) -> AnalysisEvidenceTrace:
 
 def _relation(
     item: RankingRelationProjection,
-) -> ComparisonRankingObservation:
-    return ComparisonRankingObservation(
+) -> EntityComparisonRankingObservation:
+    return EntityComparisonRankingObservation(
         **_trace(item.trace).model_dump(),
         ahead_entity_id=item.relation.ahead_entity_id,
         behind_entity_id=item.relation.behind_entity_id,
@@ -57,55 +57,55 @@ def _relation(
     )
 
 
-@router.get("/{snapshot_id}/brands", response_model=BrandListResponse)
-def list_brands(
+@router.get("/{snapshot_id}/brands", response_model=EntityListResponse)
+def list_entities(
     snapshot_id: UUID,
-    service: Annotated[DashboardBrandService, Depends(get_brand_service)],
-) -> BrandListResponse:
-    result = service.list_brands(snapshot_id)
-    return BrandListResponse(
+    service: Annotated[EntityQueryService, Depends(get_entity_service)],
+) -> EntityListResponse:
+    result = service.list_entities(snapshot_id)
+    return EntityListResponse(
         snapshot_id=result.snapshot_id,
-        items=[_brand(item) for item in result.items],
+        items=[_entity(item) for item in result.items],
     )
 
 
 @router.get(
     "/{snapshot_id}/brands/{entity_id}",
-    response_model=BrandDetailResponse,
+    response_model=EntityDetailResponse,
 )
-def get_brand(
+def get_entity(
     snapshot_id: UUID,
     entity_id: UUID,
-    service: Annotated[DashboardBrandService, Depends(get_brand_service)],
-) -> BrandDetailResponse:
-    return _brand_detail(service.get_brand(snapshot_id, entity_id))
+    service: Annotated[EntityQueryService, Depends(get_entity_service)],
+) -> EntityDetailResponse:
+    return _entity_detail(service.get_entity(snapshot_id, entity_id))
 
 
 @router.get(
     "/{snapshot_id}/comparisons",
-    response_model=BrandComparisonResponse,
+    response_model=EntityComparisonResponse,
 )
-def compare_brands(
+def compare_entities(
     snapshot_id: UUID,
     entity_id: Annotated[list[UUID], Query(min_length=2, max_length=5)],
-    service: Annotated[DashboardBrandService, Depends(get_brand_service)],
-) -> BrandComparisonResponse:
-    result = service.compare(snapshot_id, entity_id)
-    return BrandComparisonResponse(
+    service: Annotated[EntityQueryService, Depends(get_entity_service)],
+) -> EntityComparisonResponse:
+    result = service.compare_entities(snapshot_id, entity_id)
+    return EntityComparisonResponse(
         snapshot_id=result.snapshot_id,
-        entities=[_brand(item) for item in result.entities],
+        entities=[_entity(item) for item in result.entities],
         direct_ranking_observations=[
             _relation(item) for item in result.direct_ranking_observations
         ],
     )
 
 
-def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
-    return BrandDetailResponse(
+def _entity_detail(detail: EntityDetail) -> EntityDetailResponse:
+    return EntityDetailResponse(
         snapshot_id=detail.snapshot_id,
-        brand=_brand(detail.brand),
+        entity=_entity(detail.entity),
         run_occurrences=[
-            BrandRunOccurrence(
+            EntityRunOccurrence(
                 **_trace(item.trace).model_dump(),
                 normalization_id=item.normalization_id,
                 normalization_status=item.normalization_status,
@@ -117,7 +117,7 @@ def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
             for item in detail.run_occurrences
         ],
         recommendation_examples=[
-            BrandRecommendationExample(
+            EntityRecommendationExample(
                 **_trace(item.trace).model_dump(),
                 decision=item.recommendation.decision,
                 strength=item.recommendation.strength,
@@ -126,7 +126,7 @@ def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
             for item in detail.recommendation_examples
         ],
         perception_observations=[
-            BrandPerceptionObservation(
+            EntityPerceptionObservation(
                 **_trace(item.trace).model_dump(),
                 polarity=item.evidence.polarity,
                 start=item.evidence.start,
@@ -136,7 +136,7 @@ def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
             for item in detail.perception_observations
         ],
         ranking_observations=[
-            BrandRankingObservation(
+            EntityRankingObservation(
                 **_trace(item.trace).model_dump(),
                 position=item.position,
                 evidence=list(item.evidence),
@@ -144,7 +144,7 @@ def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
             for item in detail.ranking_observations
         ],
         ranking_relations=[
-            BrandRankingRelationObservation(
+            EntityRankingRelationObservation(
                 **_trace(item.trace).model_dump(),
                 ahead_entity_id=item.relation.ahead_entity_id,
                 behind_entity_id=item.relation.behind_entity_id,
@@ -153,7 +153,7 @@ def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
             for item in detail.ranking_relations
         ],
         citation_support_observations=[
-            BrandCitationSupportObservation(
+            EntityCitationSupportObservation(
                 **_trace(item.trace).model_dump(),
                 support_index=item.support.support_index,
                 source_indices=item.support.source_indices,
@@ -169,3 +169,4 @@ def _brand_detail(detail: BrandDetail) -> BrandDetailResponse:
 
 
 __all__ = ["router"]
+

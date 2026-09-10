@@ -5,14 +5,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from agent_visibility_analysis.api.dependencies import get_snapshot_service
+from agent_visibility_analysis.api.dependencies import get_snapshot_query_service
 from agent_visibility_analysis.api.models import (
     MetricSnapshotDetailResponse,
     MetricSnapshotHistoryResponse,
     MetricSnapshotListItem,
 )
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
     ValidatedMetricSnapshot,
 )
 
@@ -37,7 +37,7 @@ def _list_item(snapshot: ValidatedMetricSnapshot) -> MetricSnapshotListItem:
 
 @router.get("", response_model=MetricSnapshotHistoryResponse)
 def list_metric_snapshots(
-    service: Annotated[DashboardSnapshotService, Depends(get_snapshot_service)],
+    service: Annotated[SnapshotQueryService, Depends(get_snapshot_query_service)],
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: str | None = None,
 ) -> MetricSnapshotHistoryResponse:
@@ -51,7 +51,7 @@ def list_metric_snapshots(
 @router.get("/{snapshot_id}", response_model=MetricSnapshotDetailResponse)
 def get_metric_snapshot(
     snapshot_id: UUID,
-    service: Annotated[DashboardSnapshotService, Depends(get_snapshot_service)],
+    service: Annotated[SnapshotQueryService, Depends(get_snapshot_query_service)],
 ) -> MetricSnapshotDetailResponse:
     scope = service.get_scope(snapshot_id)
     item = _list_item(scope.snapshot)
@@ -61,3 +61,5 @@ def get_metric_snapshot(
         consolidated_analyses=document.consolidated_analyses,
         entities=document.entities,
     )
+
+

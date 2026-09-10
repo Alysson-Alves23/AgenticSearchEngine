@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from api_test_data import (
-    MemoryDashboardReadRepository,
+    MemoryAnalysisReadRepository,
     persisted_consolidated,
     persisted_snapshot,
     uuid_from_int,
@@ -16,9 +16,9 @@ from run_api_test_data import (
 from test_api_foundation import FakeDatabase, settings
 
 from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.run_service import DashboardRunService
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.run_query_service import RunQueryService
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
 )
 from agent_visibility_analysis.probe_analysis.model import (
     ConsolidatedProbeAnalysis,
@@ -26,16 +26,16 @@ from agent_visibility_analysis.probe_analysis.model import (
 
 
 def _client(
-    repository: MemoryDashboardReadRepository,
+    repository: MemoryAnalysisReadRepository,
 ) -> TestClient:
-    snapshot_service = DashboardSnapshotService(repository)
-    run_service = DashboardRunService(snapshot_service, repository)
+    snapshot_query_service = SnapshotQueryService(repository)
+    run_query_service = RunQueryService(snapshot_query_service, repository)
     return TestClient(
         create_app(
             settings=settings(),
             database=FakeDatabase(),
-            snapshot_service=snapshot_service,
-            run_service=run_service,
+            snapshot_query_service=snapshot_query_service,
+            run_query_service=run_query_service,
         ),
         raise_server_exceptions=False,
     )
@@ -43,7 +43,7 @@ def _client(
 
 def _repository_for_fixture(run_number: int, *, third: bool = False):
     fixture = run_fixture(run_number, include_pipedrive=third)
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [fixture.snapshot],
         [fixture.consolidated, *fixture.atomic],
         [fixture.normalization],
@@ -72,7 +72,7 @@ def test_brand_list_projects_snapshot_metrics_and_canonical_names() -> None:
         910_099,
         [first.consolidated, hubspot_only],
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [snapshot],
         [first.consolidated, hubspot_only],
     )
@@ -95,7 +95,7 @@ def test_brand_list_projects_snapshot_metrics_and_canonical_names() -> None:
     }
 
 
-def test_brand_detail_returns_traceable_unclustered_observations() -> None:
+def test_entity_detail_returns_traceable_unclustered_observations() -> None:
     fixture, repository = _repository_for_fixture(92_001)
 
     with _client(repository) as client:
@@ -106,7 +106,7 @@ def test_brand_detail_returns_traceable_unclustered_observations() -> None:
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["brand"]["canonical_name"] == "Salesforce"
+    assert payload["entity"]["canonical_name"] == "Salesforce"
     assert payload["run_occurrences"][0]["run_id"] == str(fixture.capture.id)
     assert payload["run_occurrences"][0]["recommendation_decision"] == (
         "RECOMMENDED"
@@ -136,7 +136,7 @@ def test_brand_detail_returns_traceable_unclustered_observations() -> None:
     assert repository.capture_batch_calls == 1
 
 
-def test_brand_detail_returns_perception_without_clustering() -> None:
+def test_entity_detail_returns_perception_without_clustering() -> None:
     fixture, repository = _repository_for_fixture(92_002)
 
     with _client(repository) as client:
@@ -191,7 +191,7 @@ def test_brand_list_rejects_inconsistent_canonical_names() -> None:
         920_099,
         [first.consolidated, conflicting],
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [snapshot],
         [first.consolidated, conflicting],
     )
@@ -272,3 +272,4 @@ def test_comparison_rejects_invalid_or_unmonitored_entity_selections() -> None:
     )
     assert unmonitored.status_code == 404
     assert unmonitored.json()["error"]["code"] == "snapshot_entity_not_found"
+

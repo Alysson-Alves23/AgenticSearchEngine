@@ -17,10 +17,10 @@ from agent_visibility_analysis.api.read_repository import (
     PersistedNormalizationRead,
     ReadRepositoryDataError,
 )
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotScope,
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.snapshot_query_service import (
+    AnalysisSnapshotScope,
     ReadModelIntegrityError,
+    SnapshotQueryService,
     ValidatedConsolidatedAnalysis,
 )
 from agent_visibility_analysis.metrics.model import canonical_document_sha256
@@ -45,7 +45,7 @@ class SnapshotRunNotFoundError(LookupError):
     """A run is not a member of the explicitly requested metric snapshot."""
 
 
-class DashboardRunReader(Protocol):
+class AnalysisRunReader(Protocol):
     def find_many_analyses(
         self,
         analysis_ids: list[UUID],
@@ -128,13 +128,13 @@ AtomicAnalysisDocument = (
 )
 
 
-class DashboardRunService:
+class RunQueryService:
     def __init__(
         self,
-        snapshot_service: DashboardSnapshotService,
-        repository: DashboardRunReader,
+        snapshot_query_service: SnapshotQueryService,
+        repository: AnalysisRunReader,
     ) -> None:
-        self._snapshot_service = snapshot_service
+        self._snapshot_query_service = snapshot_query_service
         self._repository = repository
 
     def list_runs(
@@ -149,7 +149,7 @@ class DashboardRunService:
         entity_id: UUID | None,
         recommendation_decision: RecommendationDecision | None,
     ) -> SnapshotRunPage:
-        scope = self._snapshot_service.get_scope(snapshot_id)
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
         contexts = self._load_contexts(scope, scope.consolidated)
         filtered = [
             context
@@ -189,7 +189,7 @@ class DashboardRunService:
         )
 
     def get_run(self, snapshot_id: UUID, run_id: UUID) -> SnapshotRunDetail:
-        scope = self._snapshot_service.get_scope(snapshot_id)
+        scope = self._snapshot_query_service.get_scope(snapshot_id)
         selected = [
             item for item in scope.consolidated if item.document.run_id == run_id
         ]
@@ -211,7 +211,7 @@ class DashboardRunService:
 
     def load_scope_details(
         self,
-        scope: DashboardSnapshotScope,
+        scope: AnalysisSnapshotScope,
     ) -> tuple[SnapshotRunDetail, ...]:
         """Load and validate every run with three batch repository reads."""
 
@@ -232,7 +232,7 @@ class DashboardRunService:
 
     def _load_contexts(
         self,
-        scope: DashboardSnapshotScope,
+        scope: AnalysisSnapshotScope,
         consolidated: tuple[ValidatedConsolidatedAnalysis, ...],
     ) -> tuple[SnapshotRunContext, ...]:
         del scope
@@ -801,7 +801,7 @@ class DashboardRunService:
 
 
 __all__ = [
-    "DashboardRunService",
+    "RunQueryService",
     "SnapshotRunDetail",
     "SnapshotRunNotFoundError",
     "SnapshotRunPage",
@@ -809,3 +809,5 @@ __all__ = [
     "ValidatedAtomicAnalyses",
     "ValidatedNormalization",
 ]
+
+

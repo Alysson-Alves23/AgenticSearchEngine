@@ -5,11 +5,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from agent_visibility_analysis.api.dependencies import get_evidence_service
-from agent_visibility_analysis.api.evidence_service import (
-    DashboardEvidenceService,
+from agent_visibility_analysis.api.dependencies import get_evidence_query_service
+from agent_visibility_analysis.api.evidence_query_service import (
     EvidenceFilters,
     EvidenceProjection,
+    EvidenceQueryService,
 )
 from agent_visibility_analysis.api.evidence_types import EvidenceType
 from agent_visibility_analysis.api.models import (
@@ -29,8 +29,8 @@ router = APIRouter(prefix="/api/v1/metric-snapshots", tags=["evidence"])
 def list_evidence(
     snapshot_id: UUID,
     service: Annotated[
-        DashboardEvidenceService,
-        Depends(get_evidence_service),
+        EvidenceQueryService,
+        Depends(get_evidence_query_service),
     ],
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: str | None = None,
@@ -104,3 +104,5 @@ def _item(item: EvidenceProjection) -> EvidenceItemResponse:
 
 
 __all__ = ["router"]
+
+

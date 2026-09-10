@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 from api_test_data import (
-    MemoryDashboardReadRepository,
+    MemoryAnalysisReadRepository,
     persisted_snapshot,
     uuid_from_int,
 )
@@ -18,9 +18,9 @@ from run_api_test_data import (
 from test_api_foundation import FakeDatabase, settings
 
 from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.run_service import DashboardRunService
-from agent_visibility_analysis.api.snapshot_service import (
-    DashboardSnapshotService,
+from agent_visibility_analysis.api.run_query_service import RunQueryService
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
 )
 from agent_visibility_analysis.metrics.model import canonical_document_sha256
 from agent_visibility_analysis.metrics.repository import PersistedMetricSnapshot
@@ -33,12 +33,12 @@ from agent_visibility_analysis.normalization.model import (
 
 def repository_for_runs(
     fixtures: list[RunFixture],
-) -> tuple[MemoryDashboardReadRepository, PersistedMetricSnapshot]:
+) -> tuple[MemoryAnalysisReadRepository, PersistedMetricSnapshot]:
     snapshot = persisted_snapshot(
         990_001,
         [fixture.consolidated for fixture in fixtures],
     )
-    repository = MemoryDashboardReadRepository(
+    repository = MemoryAnalysisReadRepository(
         [snapshot],
         [
             document
@@ -52,16 +52,16 @@ def repository_for_runs(
 
 
 def client_for_runs(
-    repository: MemoryDashboardReadRepository,
+    repository: MemoryAnalysisReadRepository,
 ) -> TestClient:
-    snapshot_service = DashboardSnapshotService(repository)
-    run_service = DashboardRunService(snapshot_service, repository)
+    snapshot_query_service = SnapshotQueryService(repository)
+    run_query_service = RunQueryService(snapshot_query_service, repository)
     return TestClient(
         create_app(
             settings=settings(),
             database=FakeDatabase(),
-            snapshot_service=snapshot_service,
-            run_service=run_service,
+            snapshot_query_service=snapshot_query_service,
+            run_query_service=run_query_service,
         ),
         raise_server_exceptions=False,
     )
@@ -281,3 +281,5 @@ def test_missing_atomic_source_is_integrity_error() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
+
+
