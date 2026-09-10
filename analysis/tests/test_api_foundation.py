@@ -32,7 +32,6 @@ class FakeDatabase:
 def settings() -> ApiSettings:
     return ApiSettings(
         ANALYSIS_DATABASE_URL=None,
-        ALLEAD_ENGINE_CORS_ORIGINS="http://localhost:3000",
     )
 
 
@@ -146,38 +145,6 @@ def test_invalid_request_id_is_replaced() -> None:
     assert response.headers["X-Request-ID"] != "invalid request id"
 
 
-def test_cors_allows_configured_origin_only() -> None:
-    application = create_app(settings=settings(), database=FakeDatabase())
-    with TestClient(application) as client:
-        allowed = client.options(
-            "/internal/v1/analysis/health/live",
-            headers={
-                "Origin": "http://localhost:3000",
-                "Access-Control-Request-Method": "GET",
-            },
-        )
-        rejected = client.options(
-            "/internal/v1/analysis/health/live",
-            headers={
-                "Origin": "https://untrusted.example",
-                "Access-Control-Request-Method": "GET",
-            },
-        )
-
-    assert allowed.status_code == 200
-    assert allowed.headers["access-control-allow-origin"] == (
-        "http://localhost:3000"
-    )
-    assert "access-control-allow-origin" not in rejected.headers
-
-
-def test_settings_reject_wildcard_cors() -> None:
-    try:
-        ApiSettings(ALLEAD_ENGINE_CORS_ORIGINS="*")
-    except ValueError as exc:
-        assert "explicit" in str(exc)
-    else:
-        raise AssertionError("wildcard CORS must be rejected")
 
 
 def test_readiness_uses_real_postgres_when_configured() -> None:
@@ -195,5 +162,4 @@ def test_readiness_uses_real_postgres_when_configured() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
-
 

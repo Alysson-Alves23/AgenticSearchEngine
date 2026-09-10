@@ -9,7 +9,6 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHttpException
 from starlette.middleware.base import RequestResponseEndpoint
 
@@ -108,14 +107,6 @@ def create_app(
     application.state.entity_service = resolved_entity_service
     application.state.evidence_query_service = resolved_evidence_query_service
     application.state.logger = logger
-
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=resolved_settings.allowed_origins,
-        allow_credentials=True,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["Accept", "Content-Type", REQUEST_ID_HEADER],
-    )
 
     application.add_exception_handler(ApiError, handle_api_error)
     application.add_exception_handler(
