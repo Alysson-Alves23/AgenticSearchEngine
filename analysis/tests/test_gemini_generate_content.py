@@ -1,5 +1,4 @@
 import pytest
-
 from agent_visibility_analysis.normalization.gemini.generate_content import (
     GeminiGenerateContentNormalizer,
 )

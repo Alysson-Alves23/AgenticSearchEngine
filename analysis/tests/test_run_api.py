@@ -3,6 +3,18 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from agent_visibility_analysis.api.app import create_app
+from agent_visibility_analysis.api.run_query_service import RunQueryService
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
+)
+from agent_visibility_analysis.metrics.model import canonical_document_sha256
+from agent_visibility_analysis.metrics.repository import PersistedMetricSnapshot
+from agent_visibility_analysis.normalization.model import (
+    NormalizationStatus,
+    NormalizedProbe,
+    NormalizedResponse,
+)
 from api_test_data import (
     MemoryAnalysisReadRepository,
     persisted_snapshot,
@@ -16,19 +28,6 @@ from run_api_test_data import (
     run_fixture,
 )
 from test_api_foundation import FakeDatabase, settings
-
-from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.run_query_service import RunQueryService
-from agent_visibility_analysis.api.snapshot_query_service import (
-    SnapshotQueryService,
-)
-from agent_visibility_analysis.metrics.model import canonical_document_sha256
-from agent_visibility_analysis.metrics.repository import PersistedMetricSnapshot
-from agent_visibility_analysis.normalization.model import (
-    NormalizationStatus,
-    NormalizedProbe,
-    NormalizedResponse,
-)
 
 
 def repository_for_runs(

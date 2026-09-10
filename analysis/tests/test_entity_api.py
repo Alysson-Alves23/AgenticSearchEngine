@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+from agent_visibility_analysis.api.app import create_app
+from agent_visibility_analysis.api.run_query_service import RunQueryService
+from agent_visibility_analysis.api.snapshot_query_service import (
+    SnapshotQueryService,
+)
+from agent_visibility_analysis.probe_analysis.model import (
+    ConsolidatedProbeAnalysis,
+)
 from api_test_data import (
     MemoryAnalysisReadRepository,
     persisted_consolidated,
@@ -13,15 +21,6 @@ from run_api_test_data import (
     run_fixture,
 )
 from test_api_foundation import FakeDatabase, settings
-
-from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.run_query_service import RunQueryService
-from agent_visibility_analysis.api.snapshot_query_service import (
-    SnapshotQueryService,
-)
-from agent_visibility_analysis.probe_analysis.model import (
-    ConsolidatedProbeAnalysis,
-)
 
 
 def _client(

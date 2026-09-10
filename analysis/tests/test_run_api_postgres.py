@@ -5,13 +5,6 @@ from uuid import UUID
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
-from run_api_test_data import (
-    RESPONSE_TEXT,
-    SALESFORCE_ID,
-    run_fixture,
-)
-
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.metrics.calculator import (
@@ -44,6 +37,12 @@ from agent_visibility_analysis.probe_analysis.model import (
 from agent_visibility_analysis.probe_analysis.repository import (
     AnalysisDocument,
     ProbeAnalysisRepository,
+)
+from fastapi.testclient import TestClient
+from run_api_test_data import (
+    RESPONSE_TEXT,
+    SALESFORCE_ID,
+    run_fixture,
 )
 
 MODEL_BY_TYPE: dict[str, type[AnalysisDocument]] = {

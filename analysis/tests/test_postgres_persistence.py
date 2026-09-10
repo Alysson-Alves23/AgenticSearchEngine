@@ -2,7 +2,6 @@ import os
 
 import psycopg
 import pytest
-
 from agent_visibility_analysis.normalization.capture_repository import (
     CaptureEvidenceRepository,
 )

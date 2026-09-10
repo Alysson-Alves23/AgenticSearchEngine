@@ -3,12 +3,11 @@ from __future__ import annotations
 import os
 
 import pytest
+from agent_visibility_analysis.api.app import create_app
+from agent_visibility_analysis.api.config import ApiSettings
 from api_postgres_test_data import persist_api_pipeline
 from fastapi.testclient import TestClient
 from run_api_test_data import SALESFORCE_ID
-
-from agent_visibility_analysis.api.app import create_app
-from agent_visibility_analysis.api.config import ApiSettings
 
 
 def _database_url() -> str:

@@ -5,10 +5,9 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 import orjson
+from agent_visibility_analysis.normalization.model import NormalizedProbe
 from psycopg import Connection
 from psycopg.types.json import Jsonb
-
-from agent_visibility_analysis.normalization.model import NormalizedProbe
 
 
 class NormalizationConflictError(RuntimeError):

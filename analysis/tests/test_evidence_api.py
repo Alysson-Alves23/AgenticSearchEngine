@@ -2,17 +2,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from api_test_data import persisted_consolidated, uuid_from_int
-from fastapi.testclient import TestClient
-from run_api_test_data import (
-    HUBSPOT_ID,
-    SALESFORCE_ID,
-    RunFixture,
-    run_fixture,
-)
-from test_api_foundation import FakeDatabase, settings
-from test_run_api import client_for_runs, repository_for_runs
-
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.evidence_query_service import (
     EvidenceQueryService,
@@ -34,6 +23,16 @@ from agent_visibility_analysis.probe_analysis.model import (
     CitationSupportLocalizationStatus,
     ConsolidatedProbeAnalysis,
 )
+from api_test_data import persisted_consolidated, uuid_from_int
+from fastapi.testclient import TestClient
+from run_api_test_data import (
+    HUBSPOT_ID,
+    SALESFORCE_ID,
+    RunFixture,
+    run_fixture,
+)
+from test_api_foundation import FakeDatabase, settings
+from test_run_api import client_for_runs, repository_for_runs
 
 
 def test_evidence_library_projects_all_semantic_types_with_provenance() -> None:

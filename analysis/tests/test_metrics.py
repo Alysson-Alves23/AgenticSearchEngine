@@ -5,7 +5,6 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-
 from agent_visibility_analysis.metrics.calculator import (
     ConsolidatedMetricInput,
     MetricsCalculationError,

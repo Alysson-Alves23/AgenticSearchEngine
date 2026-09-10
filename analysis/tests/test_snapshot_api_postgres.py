@@ -4,9 +4,6 @@ import os
 
 import psycopg
 import pytest
-from api_test_data import consolidated_document
-from fastapi.testclient import TestClient
-
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.metrics.calculator import (
@@ -20,6 +17,8 @@ from agent_visibility_analysis.probe_analysis.model import (
 from agent_visibility_analysis.probe_analysis.repository import (
     ProbeAnalysisRepository,
 )
+from api_test_data import consolidated_document
+from fastapi.testclient import TestClient
 
 
 def database_url() -> str:

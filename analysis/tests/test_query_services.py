@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from api_test_data import MemoryAnalysisReadRepository
-from run_api_test_data import SALESFORCE_ID, run_fixture
-
 from agent_visibility_analysis.api.entity_service import EntityQueryService
 from agent_visibility_analysis.api.evidence_query_service import (
     EvidenceFilters,
@@ -10,6 +7,8 @@ from agent_visibility_analysis.api.evidence_query_service import (
 )
 from agent_visibility_analysis.api.run_query_service import RunQueryService
 from agent_visibility_analysis.api.snapshot_query_service import SnapshotQueryService
+from api_test_data import MemoryAnalysisReadRepository
+from run_api_test_data import SALESFORCE_ID, run_fixture
 
 
 def _services(fixture):

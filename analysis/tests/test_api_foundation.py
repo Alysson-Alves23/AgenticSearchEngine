@@ -4,10 +4,9 @@ import os
 import re
 
 import pytest
-from fastapi.testclient import TestClient
-
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
+from fastapi.testclient import TestClient
 
 
 class FakeDatabase:

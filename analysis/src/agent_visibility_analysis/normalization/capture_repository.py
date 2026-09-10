@@ -3,9 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from uuid import UUID
 
-from psycopg import Connection
-
 from agent_visibility_analysis.normalization.model import ProbeEvidence
+from psycopg import Connection
 
 
 class CaptureRunNotFoundError(LookupError):

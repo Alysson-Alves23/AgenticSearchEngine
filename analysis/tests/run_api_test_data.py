@@ -5,8 +5,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from api_test_data import persisted_consolidated, persisted_snapshot, uuid_from_int
-
 from agent_visibility_analysis.api.read_repository import (
     CaptureRunRead,
     PersistedNormalizationRead,
@@ -51,6 +49,7 @@ from agent_visibility_analysis.probe_analysis.repository import (
     AnalysisDocument,
     PersistedProbeAnalysis,
 )
+from api_test_data import persisted_consolidated, persisted_snapshot, uuid_from_int
 
 HUBSPOT_ID = uuid_from_int(70_001)
 SALESFORCE_ID = uuid_from_int(70_002)

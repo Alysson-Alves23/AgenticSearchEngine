@@ -2,7 +2,6 @@ import json
 from uuid import UUID
 
 import pytest
-
 from agent_visibility_analysis.normalization.model import (
     NormalizationStatus,
     NormalizedResponse,
