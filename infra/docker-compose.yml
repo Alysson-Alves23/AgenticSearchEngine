@@ -62,7 +62,13 @@ services:
       ANALYSIS_DATABASE_POOL_MIN_SIZE: ${ANALYSIS_DATABASE_POOL_MIN_SIZE:-1}
       ANALYSIS_DATABASE_POOL_MAX_SIZE: ${ANALYSIS_DATABASE_POOL_MAX_SIZE:-10}
       ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS: ${ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS:-5}
+    # The Java public boundary reaches this service by the Compose DNS name,
+    # never through a browser or the host port.
+    expose:
+      - "8090"
     ports:
+      # Host publication is for local smoke tests only. Service-to-service
+      # traffic uses http://analysis-api:8090 on the private Compose network.
       - "127.0.0.1:${ALLEAD_ENGINE_API_PORT:-8090}:8090"
     depends_on:
       postgres:

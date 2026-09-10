@@ -1,41 +1,48 @@
 # Analysis API deployment
 
-The Analysis API is an internal, read-only HTTP projection over explicit
-`MetricSnapshot` documents. It does not run provider calls or semantic
-analysis during a request.
+The Analysis API is a private, read-only HTTP service over explicit persisted
+`MetricSnapshot` documents. It serves analytical read models; it does not own
+public HTTP, authentication, tenant authorization, provider calls, or browser
+traffic.
 
-For the complete endpoint contract, pagination rules, curl examples,
-environment reference, rollback procedure, and troubleshooting guide, see
+The public boundary is Java/Spring. In a container deployment, Java reaches
+the Analysis service through the Compose DNS name `analysis-api` on port 8090.
+The Next.js application must call Java, never this service directly.
+
+```text
+Browser -> Next.js -> Java public API -> http://analysis-api:8090
+                                      -> PostgreSQL
+```
+
+The complete internal contract is documented in
 [analysis-api.md](analysis-api.md).
 
 ## Security boundary
 
-The v1 API has no authentication, organization authorization, or tenant
-isolation. Do not expose port 8090 directly to the public internet. Keep it on
-localhost, a private container network, or behind an authenticated application
-gateway.
+The v1 service has no authentication, organization authorization, or tenant
+isolation. Keep it on a private network and do not expose it to the public
+internet. The host port published by Compose is bound to `127.0.0.1` for local
+smoke tests only; container-to-container traffic uses `analysis-api:8090`.
 
-Recommended production topology:
+No CORS configuration is required. Browser access is not part of this service
+boundary.
 
-```text
-Internet
-   -> TLS reverse proxy / ingress
-   -> authenticated application boundary
-   -> Allead Engine Web
-   -> Analysis API on a private network
-   -> PostgreSQL
-```
+## Docker Compose bootstrap
 
-No reverse proxy is added by this repository. Route an internal path such as
-`/api/engine/*` through the ingress already owned by the deployment platform.
-
-## Docker Compose
-
-Copy `.env.example` to `.env`, keep real credentials only in `.env`, and start
-the analysis profile from the repository root:
+Copy `.env.example` to `.env`, keep real credentials only in `.env`, and run
+from the repository root. For a complete local stack, start the `app` profile:
 
 ```powershell
 Copy-Item .env.example .env
+docker compose --env-file .env -f infra/docker-compose.yml `
+  --profile app up -d --build --wait
+```
+
+This starts PostgreSQL, Java Capture, the one-shot Analysis migration, and the
+Analysis API. To run only the Analysis side against an already initialized
+Capture schema:
+
+```powershell
 docker compose --env-file .env -f infra/docker-compose.yml `
   --profile analysis up -d --build --wait
 ```
@@ -44,26 +51,33 @@ The deployment order is:
 
 ```text
 postgres healthy
+  -> capture schema available
   -> analysis-migrate (one shot, migration-owner credentials)
-  -> create/configure restricted runtime role and apply grants
+  -> restricted runtime role and grants
   -> analysis-api (runtime credentials)
 ```
 
 `analysis-migrate` runs `alembic upgrade head` and then applies
-`analysis/sql/permissions.sql`. The API never migrates its database at startup,
-so multiple API replicas cannot race to update the schema. On a new full-stack
-deployment, the migration step waits up to
-`ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS` for Flyway to create the Capture tables;
-it never creates or mutates those tables itself.
+`analysis/sql/permissions.sql`. The API never migrates at startup, so API
+replicas cannot race to update the schema. The migration step waits up to
+`ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS` for Capture tables; it never creates or
+mutates them.
 
-Inspect state and health:
+Inspect state and the internal contract locally:
 
 ```powershell
 docker compose --env-file .env -f infra/docker-compose.yml `
-  --profile analysis ps
-Invoke-RestMethod http://127.0.0.1:8090/api/v1/health/live
-Invoke-RestMethod http://127.0.0.1:8090/api/v1/health/ready
-Invoke-RestMethod http://127.0.0.1:8090/api/v1/metric-snapshots
+  --profile app ps
+Invoke-RestMethod http://127.0.0.1:8090/internal/v1/analysis/health/live
+Invoke-RestMethod http://127.0.0.1:8090/internal/v1/analysis/health/ready
+Invoke-RestMethod http://127.0.0.1:8090/internal/v1/analysis/metric-snapshots
+```
+
+The same paths are available to Java as:
+
+```text
+http://analysis-api:8090/internal/v1/analysis/health/ready
+http://analysis-api:8090/internal/v1/analysis/metric-snapshots
 ```
 
 Logs are written to stdout/stderr:
@@ -73,8 +87,8 @@ docker compose --env-file .env -f infra/docker-compose.yml `
   logs analysis-migrate analysis-api
 ```
 
-Stop and remove only the Analysis API containers while retaining PostgreSQL
-and Capture:
+Stop and remove only the Analysis containers while retaining PostgreSQL and
+Capture:
 
 ```powershell
 docker compose --env-file .env -f infra/docker-compose.yml stop analysis-api
@@ -89,7 +103,7 @@ Use separate DSNs for schema ownership and runtime access:
 ```powershell
 python -m venv analysis/.venv
 & .\analysis\.venv\Scripts\python.exe -m pip install `
-  -r .\analysis\requirements.txt
+  -e .\analysis
 
 $env:ANALYSIS_MIGRATION_DATABASE_URL = `
   "postgresql://capture:owner-password@127.0.0.1:5435/agent_visibility"
@@ -102,13 +116,11 @@ $env:ANALYSIS_DATABASE_URL = `
   "postgresql://analysis_runtime:runtime-password@127.0.0.1:5435/agent_visibility"
 $env:ALLEAD_ENGINE_API_HOST = "127.0.0.1"
 $env:ALLEAD_ENGINE_API_PORT = "8090"
-$env:ALLEAD_ENGINE_CORS_ORIGINS = "http://localhost:3000"
 & .\analysis\.venv\Scripts\python.exe -m agent_visibility_analysis.api
 ```
 
 The API uses a bounded PostgreSQL connection pool and closes it through the
-FastAPI lifespan on graceful shutdown. HTTP keep-alive and graceful shutdown
-timeouts are 10 seconds; database acquisition uses
+FastAPI lifespan on graceful shutdown. Database acquisition uses
 `ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS` (default 5 seconds).
 
 ## Environment
@@ -121,9 +133,23 @@ timeouts are 10 seconds; database acquisition uses
 - `ANALYSIS_DATABASE_URL`: restricted API DSN.
 - `ALLEAD_ENGINE_API_HOST`: bind host; `0.0.0.0` only inside the container.
 - `ALLEAD_ENGINE_API_PORT`: HTTP port, default `8090`.
-- `ALLEAD_ENGINE_CORS_ORIGINS`: explicit comma-separated allowlist.
 - `ANALYSIS_DATABASE_POOL_MIN_SIZE`: minimum pool size.
 - `ANALYSIS_DATABASE_POOL_MAX_SIZE`: maximum pool size.
 - `ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS`: connection acquisition timeout.
 
-Percent-encode reserved characters when credentials are embedded in a URL.
+There is intentionally no `ALLEAD_ENGINE_CORS_ORIGINS` setting. Percent-encode
+reserved characters when credentials are embedded in a URL.
+
+## PostgreSQL validation
+
+The repository includes a disposable local PostgreSQL validation script. It
+starts the database, applies Capture and Analysis migrations, configures the
+runtime role, and runs the Python suite with the resulting test DSN:
+
+```powershell
+& .\infra\scripts\validate-analysis-postgres.ps1
+```
+
+If it reports that Docker has no valid environment, start Docker Desktop and
+wait for `docker info` to succeed before retrying. A passing unit suite without
+`ANALYSIS_TEST_DATABASE_URL` does not replace this gate.
