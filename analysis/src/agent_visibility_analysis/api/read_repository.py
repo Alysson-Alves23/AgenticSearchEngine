@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -56,7 +57,9 @@ class CaptureRunRead:
 
 
 class AnalysisReadRepository:
-    """Parameterized batch reads for one explicit dashboard snapshot scope."""
+    """Parameterized, bounded batch reads for analytical snapshot scopes."""
+
+    MAX_IDS_PER_QUERY = 1_000
 
     def __init__(self, database: Database) -> None:
         self._database = database
@@ -124,22 +127,23 @@ class AnalysisReadRepository:
         self,
         analysis_ids: list[UUID],
     ) -> dict[UUID, PersistedProbeAnalysis]:
-        if not analysis_ids:
+        unique_ids = list(dict.fromkeys(analysis_ids))
+        if not unique_ids:
             return {}
+        query = """
+            SELECT
+              id, run_id, normalization_id, analysis_type,
+              schema_version, normalization_status, analyzer,
+              analyzer_version, judge, judge_version, provider,
+              requested_model, reported_model, prompt_version,
+              execution_key, document, document_sha256, created_at
+            FROM analysis.probe_analyses
+            WHERE id = ANY(%s::uuid[])
+        """
+        rows: list[tuple[Any, ...]] = []
         with self._database.connection() as connection:
-            rows = connection.execute(
-                """
-                SELECT
-                  id, run_id, normalization_id, analysis_type,
-                  schema_version, normalization_status, analyzer,
-                  analyzer_version, judge, judge_version, provider,
-                  requested_model, reported_model, prompt_version,
-                  execution_key, document, document_sha256, created_at
-                FROM analysis.probe_analyses
-                WHERE id = ANY(%s::uuid[])
-                """,
-                (analysis_ids,),
-            ).fetchall()
+            for batch in self._batches(unique_ids):
+                rows.extend(connection.execute(query, (batch,)).fetchall())
         result: dict[UUID, PersistedProbeAnalysis] = {}
         for row in rows:
             persisted = self._probe_analysis(row)
@@ -154,20 +158,21 @@ class AnalysisReadRepository:
         self,
         normalization_ids: list[UUID],
     ) -> dict[UUID, PersistedNormalizationRead]:
-        if not normalization_ids:
+        unique_ids = list(dict.fromkeys(normalization_ids))
+        if not unique_ids:
             return {}
+        query = """
+            SELECT
+              id, run_id, status, schema_version, normalizer,
+              normalizer_version, input_artifact_id, input_sha256,
+              normalized_document, normalized_sha256, created_at
+            FROM analysis.probe_normalizations
+            WHERE id = ANY(%s::uuid[])
+        """
+        rows: list[tuple[Any, ...]] = []
         with self._database.connection() as connection:
-            rows = connection.execute(
-                """
-                SELECT
-                  id, run_id, status, schema_version, normalizer,
-                  normalizer_version, input_artifact_id, input_sha256,
-                  normalized_document, normalized_sha256, created_at
-                FROM analysis.probe_normalizations
-                WHERE id = ANY(%s::uuid[])
-                """,
-                (normalization_ids,),
-            ).fetchall()
+            for batch in self._batches(unique_ids):
+                rows.extend(connection.execute(query, (batch,)).fetchall())
         result: dict[UUID, PersistedNormalizationRead] = {}
         for row in rows:
             document = row[8]
@@ -199,25 +204,26 @@ class AnalysisReadRepository:
         self,
         run_ids: list[UUID],
     ) -> dict[UUID, CaptureRunRead]:
-        if not run_ids:
+        unique_ids = list(dict.fromkeys(run_ids))
+        if not unique_ids:
             return {}
+        query = """
+            SELECT
+              id, outcome, http_status, started_at, finished_at, elapsed_ms,
+              record #>> '{snapshot,queryText}' AS query,
+              record #>> '{snapshot,target,provider}' AS provider,
+              record #>> '{snapshot,target,surface}' AS surface,
+              record #>> '{snapshot,target,model}' AS requested_model,
+              record ->> 'reported_model' AS reported_model,
+              record_sha256, created_at,
+              record ->> 'run_id' AS recorded_run_id
+            FROM public.probe_runs
+            WHERE id = ANY(%s::uuid[])
+        """
+        rows: list[tuple[Any, ...]] = []
         with self._database.connection() as connection:
-            rows = connection.execute(
-                """
-                SELECT
-                  id, outcome, http_status, started_at, finished_at, elapsed_ms,
-                  record #>> '{snapshot,queryText}' AS query,
-                  record #>> '{snapshot,target,provider}' AS provider,
-                  record #>> '{snapshot,target,surface}' AS surface,
-                  record #>> '{snapshot,target,model}' AS requested_model,
-                  record ->> 'reported_model' AS reported_model,
-                  record_sha256, created_at,
-                  record ->> 'run_id' AS recorded_run_id
-                FROM public.probe_runs
-                WHERE id = ANY(%s::uuid[])
-                """,
-                (run_ids,),
-            ).fetchall()
+            for batch in self._batches(unique_ids):
+                rows.extend(connection.execute(query, (batch,)).fetchall())
         result: dict[UUID, CaptureRunRead] = {}
         for row in rows:
             if row[0] in result:
@@ -251,6 +257,11 @@ class AnalysisReadRepository:
                 created_at=row[12],
             )
         return result
+
+    @classmethod
+    def _batches(cls, values: list[UUID]) -> Iterator[list[UUID]]:
+        for start in range(0, len(values), cls.MAX_IDS_PER_QUERY):
+            yield values[start : start + cls.MAX_IDS_PER_QUERY]
 
     @staticmethod
     def _metric_snapshot(
@@ -311,5 +322,4 @@ __all__ = [
     "PersistedNormalizationRead",
     "ReadRepositoryDataError",
 ]
-
 
