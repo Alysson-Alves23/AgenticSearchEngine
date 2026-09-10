@@ -107,6 +107,20 @@ def test_run_list_is_snapshot_scoped_batched_and_filterable() -> None:
     assert repository.find_many_calls == 3
 
 
+def test_run_list_preserves_the_full_historical_query() -> None:
+    query = "Qual CRM devo escolher? " + ("com evidências " * 20)
+    fixture = run_fixture(query=query)
+    repository, snapshot = repository_for_runs([fixture])
+
+    with client_for_runs(repository) as client:
+        response = client.get(
+            f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/runs"
+        )
+
+    assert response.status_code == 200
+    assert response.json()["items"][0]["query"] == query
+
+
 def test_run_list_uses_deterministic_keyset_pagination() -> None:
     fixtures = [run_fixture(80_001 + index) for index in range(3)]
     repository, snapshot = repository_for_runs(fixtures)
@@ -321,6 +335,5 @@ def test_missing_atomic_source_is_integrity_error() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
-
 
 
