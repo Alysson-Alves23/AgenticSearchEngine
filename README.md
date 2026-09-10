@@ -2,6 +2,10 @@
 
 Captura local de probes com OpenAI ou Gemini e evidências auditáveis em PostgreSQL.
 
+O limite público do produto é o serviço Java/Spring. A Analysis API Python é
+um serviço interno, somente leitura, acessado pelo Java; o Next.js não acessa
+Python diretamente.
+
 ```text
 /
 ├── capture/       # Serviço Java 21 / Spring Boot, Maven e Dockerfile
@@ -52,12 +56,14 @@ docker compose --env-file .env -f infra/docker-compose.yml `
 ```
 
 Os dois Dockerfiles usam a raiz do repositório como contexto de build. A
-Analysis API fica em `http://127.0.0.1:8090`; migrations e grants são executados
-pelo serviço one-shot `analysis-migrate`, nunca durante o startup da API. Veja
-[docs/analysis-api.md](docs/analysis-api.md) para o contrato HTTP e o guia
-operacional completo, e
-[docs/analysis-api-deployment.md](docs/analysis-api-deployment.md) para o resumo
-de implantação.
+Analysis API fica em `http://127.0.0.1:8090` apenas para smoke tests locais;
+dentro do Compose, o Java acessa `http://analysis-api:8090`. Migrations e
+grants são executados pelo serviço one-shot `analysis-migrate`, nunca durante o
+startup da API. A API Python não tem autenticação, tenancy ou CORS: esses
+limites pertencem ao Java. Veja [docs/analysis-api.md](docs/analysis-api.md)
+para o contrato interno completo e
+[docs/analysis-api-deployment.md](docs/analysis-api-deployment.md) para o guia
+operacional.
 
 ## Base Python
 
@@ -74,7 +80,10 @@ Para aplicar apenas as migrations do schema `analysis`, configure `ANALYSIS_DATA
 & .\analysis\.venv\Scripts\alembic.exe -c analysis\alembic.ini upgrade head
 ```
 
-O runtime Python lê as tabelas do Capture; as permissões mínimas estão em [analysis/sql/permissions.sql](analysis/sql/permissions.sql).
+O runtime Python lê as tabelas históricas do Capture e grava somente em
+`analysis.*`; as permissões mínimas estão em
+[analysis/sql/permissions.sql](analysis/sql/permissions.sql). O serviço não
+altera as tabelas do Capture.
 
 ## Desligar
 
