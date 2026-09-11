@@ -190,7 +190,7 @@ class CaptureIntegrationTest {
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-        .isEqualTo(2);
+        .isEqualTo(3);
     assertThat(http.getForEntity("/actuator/health", String.class).getStatusCode())
         .isEqualTo(HttpStatus.OK);
     HttpHeaders headers = new HttpHeaders();
