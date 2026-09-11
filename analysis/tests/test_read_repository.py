@@ -47,6 +47,8 @@ def _analysis_row(analysis_id: UUID) -> tuple[Any, ...]:
         analysis_id,
         uuid4(),
         None,
+        None,
+        None,
         "entity_mention",
         "1.0",
         "NORMALIZED",

@@ -36,9 +36,7 @@ class CitationAttributionAnalyzer:
         *,
         normalization_id: UUID | None = None,
     ) -> CitationAttributionAnalysis:
-        citations, source_indices = self._copy_and_validate_citations(
-            normalized
-        )
+        citations, source_indices = self._copy_and_validate_citations(normalized)
         response_text = (
             normalized.response.text
             if normalized.response is not None and mentions.text_available
@@ -58,6 +56,8 @@ class CitationAttributionAnalyzer:
         return CitationAttributionAnalysis(
             run_id=normalized.run_id,
             normalization_id=normalization_id,
+            context_id=mentions.context_id,
+            context_sha256=mentions.context_sha256,
             schema_version=normalized.schema_version,
             normalization_status=normalized.status,
             language=mentions.language,
@@ -80,14 +80,10 @@ class CitationAttributionAnalyzer:
                     "Citation source_index must not be negative"
                 )
             if citation.source_index in source_indices:
-                raise InvalidCitationAttribution(
-                    "Citation source_index must be unique"
-                )
+                raise InvalidCitationAttribution("Citation source_index must be unique")
             source_indices.add(citation.source_index)
             citations.append(
-                CitationSourceObservation.model_validate(
-                    citation.model_dump()
-                )
+                CitationSourceObservation.model_validate(citation.model_dump())
             )
         return citations, source_indices
 
@@ -211,8 +207,7 @@ class CitationAttributionAnalyzer:
             if not entity.mentioned:
                 continue
             overlaps = any(
-                mention.start < support_end
-                and support_start < mention.end
+                mention.start < support_end and support_start < mention.end
                 for mention in entity.mentions
             )
             if overlaps and entity.entity_id not in entity_ids:

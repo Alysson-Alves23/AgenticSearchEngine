@@ -50,6 +50,8 @@ class PersistedProbeAnalysis:
     document: dict[str, Any]
     document_sha256: str
     created_at: datetime
+    context_id: UUID | None = None
+    context_sha256: str | None = None
 
 
 class ProbeAnalysisRepository:
@@ -72,6 +74,10 @@ class ProbeAnalysisRepository:
                 "analysis_type does not match the analysis document: "
                 f"expected {expected_analysis_type!r}, "
                 f"got {normalized_analysis_type!r}"
+            )
+        if (analysis.context_id is None) != (analysis.context_sha256 is None):
+            raise ValueError(
+                "context_id and context_sha256 must both be set or both be null"
             )
 
         document = analysis.model_dump(mode="json")
@@ -99,6 +105,8 @@ class ProbeAnalysisRepository:
                       id,
                       run_id,
                       normalization_id,
+                      context_id,
+                      context_sha256,
                       analysis_type,
                       schema_version,
                       normalization_status,
@@ -115,7 +123,7 @@ class ProbeAnalysisRepository:
                       document_sha256
                     ) VALUES (
                       %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                      %s, %s, %s, %s, %s, %s, %s, %s
+                      %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     )
                     ON CONFLICT (execution_key, document_sha256)
                     DO NOTHING
@@ -125,6 +133,8 @@ class ProbeAnalysisRepository:
                     analysis_id,
                     analysis.run_id,
                     analysis.normalization_id,
+                    analysis.context_id,
+                    analysis.context_sha256,
                     normalized_analysis_type,
                     analysis.schema_version,
                     analysis.normalization_status.value,
@@ -157,9 +167,7 @@ class ProbeAnalysisRepository:
             existing = cursor.fetchone()
 
         if existing is None:
-            raise RuntimeError(
-                "Analysis conflict disappeared before it could be read"
-            )
+            raise RuntimeError("Analysis conflict disappeared before it could be read")
         return existing[0]
 
     def find(self, analysis_id: UUID) -> PersistedProbeAnalysis | None:
@@ -171,6 +179,8 @@ class ProbeAnalysisRepository:
                       id,
                       run_id,
                       normalization_id,
+                      context_id,
+                      context_sha256,
                       analysis_type,
                       schema_version,
                       normalization_status,
@@ -195,27 +205,29 @@ class ProbeAnalysisRepository:
 
         if row is None:
             return None
-        if not isinstance(row[15], dict):
+        if not isinstance(row[17], dict):
             raise TypeError("Persisted analysis document is not an object")
         return PersistedProbeAnalysis(
             id=row[0],
             run_id=row[1],
             normalization_id=row[2],
-            analysis_type=row[3],
-            schema_version=row[4],
-            normalization_status=row[5],
-            analyzer=row[6],
-            analyzer_version=row[7],
-            judge=row[8],
-            judge_version=row[9],
-            provider=row[10],
-            requested_model=row[11],
-            reported_model=row[12],
-            prompt_version=row[13],
-            execution_key=row[14],
-            document=row[15],
-            document_sha256=row[16],
-            created_at=row[17],
+            context_id=row[3],
+            context_sha256=row[4],
+            analysis_type=row[5],
+            schema_version=row[6],
+            normalization_status=row[7],
+            analyzer=row[8],
+            analyzer_version=row[9],
+            judge=row[10],
+            judge_version=row[11],
+            provider=row[12],
+            requested_model=row[13],
+            reported_model=row[14],
+            prompt_version=row[15],
+            execution_key=row[16],
+            document=row[17],
+            document_sha256=row[18],
+            created_at=row[19],
         )
 
     @staticmethod
@@ -231,19 +243,16 @@ class ProbeAnalysisRepository:
                 if analysis.normalization_id is not None
                 else None
             ),
+            "context_sha256": analysis.context_sha256,
             "analysis_type": analysis_type,
             "schema_version": analysis.schema_version,
             "analyzer": analysis.analyzer,
             "analyzer_version": analysis.analyzer_version,
-            "judge": ProbeAnalysisRepository._optional_text(
-                analysis, "judge"
-            ),
+            "judge": ProbeAnalysisRepository._optional_text(analysis, "judge"),
             "judge_version": ProbeAnalysisRepository._optional_text(
                 analysis, "judge_version"
             ),
-            "provider": ProbeAnalysisRepository._optional_text(
-                analysis, "provider"
-            ),
+            "provider": ProbeAnalysisRepository._optional_text(analysis, "provider"),
             "requested_model": ProbeAnalysisRepository._optional_text(
                 analysis, "requested_model"
             ),
@@ -251,9 +260,7 @@ class ProbeAnalysisRepository:
                 analysis, "prompt_version"
             ),
         }
-        return sha256(
-            orjson.dumps(identity, option=orjson.OPT_SORT_KEYS)
-        ).hexdigest()
+        return sha256(orjson.dumps(identity, option=orjson.OPT_SORT_KEYS)).hexdigest()
 
     @staticmethod
     def _optional_text(

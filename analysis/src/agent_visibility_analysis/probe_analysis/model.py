@@ -15,11 +15,15 @@ class EntityDefinition(BaseModel):
     entity_id: UUID
     canonical_name: str
     aliases: list[str] = Field(default_factory=list)
+    domains: list[str] = Field(default_factory=list)
 
 
 class AnalysisContext(BaseModel):
     """The versioned-in-memory set of entities an analyzer should inspect."""
 
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    schema_version: str = "analysis-context/1.0"
     language: str = "auto"
     entities: list[EntityDefinition] = Field(default_factory=list)
 
@@ -47,6 +51,8 @@ class ProbeAnalysis(BaseModel):
     schema_version: str
     run_id: UUID
     normalization_id: UUID | None = None
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     normalization_status: NormalizationStatus
     language: str = "auto"
     text_available: bool
@@ -116,9 +122,7 @@ class RecommendationJudgeRawDecision(BaseModel):
 class RecommendationJudgeStructuredOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    decisions: list[RecommendationJudgeRawDecision] = Field(
-        default_factory=list
-    )
+    decisions: list[RecommendationJudgeRawDecision] = Field(default_factory=list)
 
 
 class EntityRecommendation(BaseModel):
@@ -135,6 +139,8 @@ class RecommendationAnalysis(BaseModel):
 
     run_id: UUID
     normalization_id: UUID | None = None
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     schema_version: str
     normalization_status: NormalizationStatus
     language: str
@@ -182,9 +188,7 @@ class PerceptionJudgeRawEntity(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     entity_id: UUID
-    perceptions: list[PerceptionJudgeRawEvidence] = Field(
-        default_factory=list
-    )
+    perceptions: list[PerceptionJudgeRawEvidence] = Field(default_factory=list)
 
 
 class PerceptionJudgeStructuredOutput(BaseModel):
@@ -203,6 +207,8 @@ class PerceptionAnalysis(BaseModel):
 
     run_id: UUID
     normalization_id: UUID | None = None
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     schema_version: str
     normalization_status: NormalizationStatus
     language: str
@@ -260,6 +266,8 @@ class RankingAnalysis(BaseModel):
 
     run_id: UUID
     normalization_id: UUID | None = None
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     schema_version: str
     normalization_status: NormalizationStatus
     language: str
@@ -330,6 +338,8 @@ class CitationAttributionAnalysis(BaseModel):
 
     run_id: UUID
     normalization_id: UUID | None = None
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     schema_version: str
     normalization_status: NormalizationStatus
     language: str
@@ -386,6 +396,8 @@ class ConsolidatedProbeAnalysis(BaseModel):
 
     run_id: UUID
     normalization_id: UUID | None = None
+    context_id: UUID | None = None
+    context_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     schema_version: str
     normalization_status: NormalizationStatus
     language: str
@@ -396,6 +408,4 @@ class ConsolidatedProbeAnalysis(BaseModel):
     entities: list[ConsolidatedEntityObservation] = Field(default_factory=list)
     ranking_relations: list[RankingRelation] = Field(default_factory=list)
     citations: list[CitationSourceObservation] = Field(default_factory=list)
-    citation_supports: list[CitationSupportAttribution] = Field(
-        default_factory=list
-    )
+    citation_supports: list[CitationSupportAttribution] = Field(default_factory=list)

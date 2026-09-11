@@ -53,6 +53,7 @@ def test_analysis_runtime_can_select_and_insert_analytic_data() -> None:
         "analysis.probe_normalizations",
         "analysis.probe_analyses",
         "analysis.metric_snapshots",
+        "analysis.analysis_contexts",
     ],
 )
 def test_analysis_runtime_has_append_only_privilege_matrix(

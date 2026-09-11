@@ -89,8 +89,7 @@ class RankingAnalyzer:
         if text is None:
             relations: list[RankingRelation] = []
             entities = [
-                self._empty_entity(entity.entity_id)
-                for entity in mentions.entities
+                self._empty_entity(entity.entity_id) for entity in mentions.entities
             ]
         else:
             judge_entities = [
@@ -126,6 +125,8 @@ class RankingAnalyzer:
         return RankingAnalysis(
             run_id=normalized.run_id,
             normalization_id=normalization_id,
+            context_id=mentions.context_id,
+            context_sha256=mentions.context_sha256,
             schema_version=normalized.schema_version,
             normalization_status=normalized.status,
             language=mentions.language,
@@ -185,9 +186,7 @@ class RankingAnalyzer:
         entities: list[JudgeEntity],
     ) -> tuple[dict[UUID, RankingJudgeDecision], list[RankingRelation]]:
         if not isinstance(result, RankingJudgeResult):
-            raise InvalidRankingJudgeResult(
-                "Judge result must be RankingJudgeResult"
-            )
+            raise InvalidRankingJudgeResult("Judge result must be RankingJudgeResult")
 
         decisions = result.decisions
         try:
@@ -281,9 +280,7 @@ class RankingAnalyzer:
         for ahead_entity_id, ahead_position in absolute_entities:
             for behind_entity_id, behind_position in absolute_entities:
                 if ahead_position < behind_position:
-                    graph.setdefault(ahead_entity_id, set()).add(
-                        behind_entity_id
-                    )
+                    graph.setdefault(ahead_entity_id, set()).add(behind_entity_id)
                     graph.setdefault(behind_entity_id, set())
 
         for relation in relations:
@@ -326,9 +323,7 @@ class RankingAnalyzer:
         reverse_graph: dict[UUID, set[UUID]] = {}
         for ahead_entity_id, behind_entities in graph.items():
             for behind_entity_id in behind_entities:
-                reverse_graph.setdefault(behind_entity_id, set()).add(
-                    ahead_entity_id
-                )
+                reverse_graph.setdefault(behind_entity_id, set()).add(ahead_entity_id)
 
         predecessors = set(reverse_graph.get(top_entity_id, set()))
         pending = list(predecessors)

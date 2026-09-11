@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import orjson
 import pytest
+
 from agent_visibility_analysis.normalization.model import NormalizationStatus
 from agent_visibility_analysis.probe_analysis.consolidated import (
     ConsolidatedProbeIntegrityError,
@@ -66,9 +67,7 @@ class MemoryAnalysisStore:
         document: dict[str, Any] | None = None,
     ) -> None:
         persisted_document = (
-            document
-            if document is not None
-            else analysis.model_dump(mode="json")
+            document if document is not None else analysis.model_dump(mode="json")
         )
         document_sha256 = sha256(
             orjson.dumps(persisted_document, option=orjson.OPT_SORT_KEYS)
@@ -326,11 +325,11 @@ def test_consolidates_five_explicit_sources_and_joins_by_entity_id() -> None:
 
 
 def test_consolidation_does_not_infer_ranking_from_recommendation() -> None:
-    result = ConsolidatedProbeService(_store_with_sources()).consolidate(
-        _selection()
-    )
+    result = ConsolidatedProbeService(_store_with_sources()).consolidate(_selection())
 
-    hubspot = next(entity for entity in result.entities if entity.entity_id == HUBSPOT_ID)
+    hubspot = next(
+        entity for entity in result.entities if entity.entity_id == HUBSPOT_ID
+    )
     assert hubspot.recommendation.decision is RecommendationDecision.RECOMMENDED
     assert hubspot.ranking.position is None
     assert hubspot.ranking.explicitly_ranked is False
@@ -341,6 +340,8 @@ def test_consolidation_does_not_infer_ranking_from_recommendation() -> None:
     [
         ("run_id", UUID("ffffffff-ffff-ffff-ffff-ffffffffffff")),
         ("normalization_id", UUID("99999999-9999-9999-9999-999999999999")),
+        ("context_id", UUID("88888888-8888-8888-8888-888888888888")),
+        ("context_sha256", "8" * 64),
         ("schema_version", "2.0"),
         ("normalization_status", NormalizationStatus.PARSE_ERROR),
         ("language", "en-US"),
@@ -349,9 +350,7 @@ def test_consolidation_does_not_infer_ranking_from_recommendation() -> None:
 )
 def test_cross_document_integrity_is_required(field: str, value: Any) -> None:
     documents = _source_documents()
-    documents["perception"] = documents["perception"].model_copy(
-        update={field: value}
-    )
+    documents["perception"] = documents["perception"].model_copy(update={field: value})
 
     with pytest.raises(ConsolidatedProbeIntegrityError, match=field):
         ConsolidatedProbeService(_store_with_sources(documents)).consolidate(
@@ -392,9 +391,7 @@ def test_invalid_persisted_source_document_is_visible() -> None:
 def test_atomic_entity_sets_must_match_entity_mention(source_name: str) -> None:
     documents = _source_documents()
     source = documents[source_name]
-    documents[source_name] = source.model_copy(
-        update={"entities": source.entities[:1]}
-    )
+    documents[source_name] = source.model_copy(update={"entities": source.entities[:1]})
 
     with pytest.raises(ConsolidatedProbeIntegrityError, match=source_name):
         ConsolidatedProbeService(_store_with_sources(documents)).consolidate(
@@ -424,9 +421,7 @@ def test_duplicate_recommendation_entity_ids_are_rejected() -> None:
 def test_unknown_atomic_entity_ids_are_rejected(source_name: str) -> None:
     documents = _source_documents()
     source = documents[source_name]
-    unknown_entity = source.entities[0].model_copy(
-        update={"entity_id": UNKNOWN_ID}
-    )
+    unknown_entity = source.entities[0].model_copy(update={"entity_id": UNKNOWN_ID})
     documents[source_name] = source.model_copy(
         update={"entities": [unknown_entity, *source.entities[1:]]}
     )

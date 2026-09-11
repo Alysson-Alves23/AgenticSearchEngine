@@ -86,8 +86,7 @@ class PerceptionAnalyzer:
         execution: JudgeExecutionMetadata | None = None
         if text is None:
             entities = [
-                self._empty_entity(entity.entity_id)
-                for entity in mentions.entities
+                self._empty_entity(entity.entity_id) for entity in mentions.entities
             ]
         else:
             judge_entities = [
@@ -123,6 +122,8 @@ class PerceptionAnalyzer:
         return PerceptionAnalysis(
             run_id=normalized.run_id,
             normalization_id=normalization_id,
+            context_id=mentions.context_id,
+            context_sha256=mentions.context_sha256,
             schema_version=normalized.schema_version,
             normalization_status=normalized.status,
             language=mentions.language,
@@ -189,9 +190,7 @@ class PerceptionAnalyzer:
             for evidence in entity.perceptions:
                 cls._validate_evidence(evidence, response_text)
 
-        return {
-            entity.entity_id: entity for entity in returned_entities
-        }
+        return {entity.entity_id: entity for entity in returned_entities}
 
     @staticmethod
     def _validate_evidence(

@@ -136,9 +136,7 @@ class ConsolidatedProbeAssembler:
         }
         for support in citation_attribution.supports:
             for entity_id in support.entity_ids:
-                citation_support_indices[entity_id].append(
-                    support.support_index
-                )
+                citation_support_indices[entity_id].append(support.support_index)
 
         entities = [
             ConsolidatedEntityObservation(
@@ -156,6 +154,8 @@ class ConsolidatedProbeAssembler:
         return ConsolidatedProbeAnalysis(
             run_id=mention_document.run_id,
             normalization_id=mention_document.normalization_id,
+            context_id=mention_document.context_id,
+            context_sha256=mention_document.context_sha256,
             schema_version=mention_document.schema_version,
             normalization_status=mention_document.normalization_status,
             language=mention_document.language,
@@ -171,8 +171,7 @@ class ConsolidatedProbeAssembler:
             ),
             entities=entities,
             ranking_relations=[
-                relation.model_copy(deep=True)
-                for relation in ranking.relations
+                relation.model_copy(deep=True) for relation in ranking.relations
             ],
             citations=[
                 citation.model_copy(deep=True)
@@ -192,6 +191,8 @@ class ConsolidatedProbeAssembler:
         fields = (
             "run_id",
             "normalization_id",
+            "context_id",
+            "context_sha256",
             "schema_version",
             "normalization_status",
             "language",
@@ -218,8 +219,7 @@ class ConsolidatedProbeAssembler:
             entity_id = cast(_EntityWithId, entity).entity_id
             if entity_id in indexed:
                 raise ConsolidatedProbeIntegrityError(
-                    f"{source_name} contains duplicate entity_id "
-                    f"{entity_id}"
+                    f"{source_name} contains duplicate entity_id {entity_id}"
                 )
             indexed[entity_id] = entity
         return indexed
@@ -305,9 +305,12 @@ class ConsolidatedProbeService:
         selection: ConsolidatedProbeSelection,
     ) -> ConsolidatedProbeAnalysis:
         loaded: dict[str, tuple[AnalysisComponentReference, BaseModel]] = {}
-        for selection_field, source_name, model_type, expected_type in (
-            self._SOURCE_SPECS
-        ):
+        for (
+            selection_field,
+            source_name,
+            model_type,
+            expected_type,
+        ) in self._SOURCE_SPECS:
             analysis_id = getattr(selection, selection_field)
             loaded[source_name] = self._load_source(
                 analysis_id=analysis_id,
@@ -324,12 +327,8 @@ class ConsolidatedProbeService:
                 recommendation=self._typed_source(
                     loaded["recommendation"], RecommendationAnalysis
                 ),
-                perception=self._typed_source(
-                    loaded["perception"], PerceptionAnalysis
-                ),
-                ranking=self._typed_source(
-                    loaded["ranking"], RankingAnalysis
-                ),
+                perception=self._typed_source(loaded["perception"], PerceptionAnalysis),
+                ranking=self._typed_source(loaded["ranking"], RankingAnalysis),
                 citation_attribution=self._typed_source(
                     loaded["citation_attribution"], CitationAttributionAnalysis
                 ),

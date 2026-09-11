@@ -88,8 +88,7 @@ class RecommendationAnalyzer:
         execution: JudgeExecutionMetadata | None = None
         if text is None:
             entities = [
-                self._empty_entity(entity.entity_id)
-                for entity in mentions.entities
+                self._empty_entity(entity.entity_id) for entity in mentions.entities
             ]
         else:
             judge_entities = [
@@ -125,6 +124,8 @@ class RecommendationAnalyzer:
         return RecommendationAnalysis(
             run_id=normalized.run_id,
             normalization_id=normalization_id,
+            context_id=mentions.context_id,
+            context_sha256=mentions.context_sha256,
             schema_version=normalized.schema_version,
             normalization_status=normalized.status,
             language=mentions.language,

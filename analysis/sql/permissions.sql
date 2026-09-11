@@ -17,3 +17,6 @@ REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
 GRANT SELECT, INSERT ON analysis.metric_snapshots TO analysis_runtime;
 REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
   ON analysis.metric_snapshots FROM analysis_runtime;
+GRANT SELECT, INSERT ON analysis.analysis_contexts TO analysis_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON analysis.analysis_contexts FROM analysis_runtime;

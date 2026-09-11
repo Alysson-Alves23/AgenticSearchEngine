@@ -34,8 +34,7 @@ class EntityMentionAnalyzer:
     ) -> ProbeAnalysis:
         text = (
             normalized.response.text
-            if normalized.response is not None
-            and normalized.response.text
+            if normalized.response is not None and normalized.response.text
             else None
         )
         normalized_text = self._normalize_text(text) if text is not None else None
@@ -48,6 +47,8 @@ class EntityMentionAnalyzer:
             schema_version=self.SCHEMA_VERSION,
             run_id=normalized.run_id,
             normalization_id=normalization_id,
+            context_id=context.context_id,
+            context_sha256=context.context_sha256,
             normalization_status=normalized.status,
             language=context.language,
             text_available=text is not None,
@@ -88,8 +89,9 @@ class EntityMentionAnalyzer:
                 start=normalized_text.original_indices[start],
                 end=normalized_text.original_indices[end - 1] + 1,
                 text=text[
-                    normalized_text.original_indices[start] :
-                    normalized_text.original_indices[end - 1] + 1
+                    normalized_text.original_indices[
+                        start
+                    ] : normalized_text.original_indices[end - 1] + 1
                 ],
             )
             for start, end in spans
@@ -117,13 +119,9 @@ class EntityMentionAnalyzer:
         normalized_chars: list[str] = []
         original_indices: list[int] = []
         for original_index, character in enumerate(text):
-            normalized_character = unicodedata.normalize(
-                "NFKC", character
-            ).casefold()
+            normalized_character = unicodedata.normalize("NFKC", character).casefold()
             normalized_chars.extend(normalized_character)
-            original_indices.extend(
-                [original_index] * len(normalized_character)
-            )
+            original_indices.extend([original_index] * len(normalized_character))
         return _NormalizedText(
             value="".join(normalized_chars),
             original_indices=tuple(original_indices),
@@ -154,9 +152,7 @@ class EntityMentionAnalyzer:
 
     @staticmethod
     def _is_word_character(character: str | None) -> bool:
-        return character is not None and (
-            character == "_" or character.isalnum()
-        )
+        return character is not None and (character == "_" or character.isalnum())
 
     @staticmethod
     def _select_non_overlapping_spans(
@@ -165,8 +161,7 @@ class EntityMentionAnalyzer:
         selected: list[tuple[int, int]] = []
         for candidate in candidates:
             if any(
-                candidate[0] < existing[1]
-                and existing[0] < candidate[1]
+                candidate[0] < existing[1] and existing[0] < candidate[1]
                 for existing in selected
             ):
                 continue

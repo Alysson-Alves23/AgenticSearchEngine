@@ -132,7 +132,8 @@ class AnalysisReadRepository:
             return {}
         query = """
             SELECT
-              id, run_id, normalization_id, analysis_type,
+              id, run_id, normalization_id, context_id, context_sha256,
+              analysis_type,
               schema_version, normalization_status, analyzer,
               analyzer_version, judge, judge_version, provider,
               requested_model, reported_model, prompt_version,
@@ -288,7 +289,7 @@ class AnalysisReadRepository:
 
     @staticmethod
     def _probe_analysis(row: tuple[Any, ...]) -> PersistedProbeAnalysis:
-        document = row[15]
+        document = row[17]
         if not isinstance(document, dict):
             raise ReadRepositoryDataError(
                 "Persisted analysis document is not an object"
@@ -297,21 +298,23 @@ class AnalysisReadRepository:
             id=row[0],
             run_id=row[1],
             normalization_id=row[2],
-            analysis_type=row[3],
-            schema_version=row[4],
-            normalization_status=row[5],
-            analyzer=row[6],
-            analyzer_version=row[7],
-            judge=row[8],
-            judge_version=row[9],
-            provider=row[10],
-            requested_model=row[11],
-            reported_model=row[12],
-            prompt_version=row[13],
-            execution_key=row[14],
+            context_id=row[3],
+            context_sha256=row[4],
+            analysis_type=row[5],
+            schema_version=row[6],
+            normalization_status=row[7],
+            analyzer=row[8],
+            analyzer_version=row[9],
+            judge=row[10],
+            judge_version=row[11],
+            provider=row[12],
+            requested_model=row[13],
+            reported_model=row[14],
+            prompt_version=row[15],
+            execution_key=row[16],
             document=document,
-            document_sha256=row[16],
-            created_at=row[17],
+            document_sha256=row[18],
+            created_at=row[19],
         )
 
 
@@ -322,4 +325,3 @@ __all__ = [
     "PersistedNormalizationRead",
     "ReadRepositoryDataError",
 ]
-
