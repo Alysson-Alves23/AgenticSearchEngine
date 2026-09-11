@@ -20,3 +20,18 @@ REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
 GRANT SELECT, INSERT ON analysis.analysis_contexts TO analysis_runtime;
 REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
   ON analysis.analysis_contexts FROM analysis_runtime;
+GRANT SELECT, INSERT ON analysis.analysis_batches TO analysis_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON analysis.analysis_batches FROM analysis_runtime;
+GRANT UPDATE (
+  state, succeeded_items, failed_items, started_at, finished_at
+) ON analysis.analysis_batches TO analysis_runtime;
+GRANT SELECT, INSERT ON analysis.analysis_batch_items TO analysis_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON analysis.analysis_batch_items FROM analysis_runtime;
+GRANT UPDATE (
+  state, attempt_count, available_at,
+  lease_token, lease_owner, lease_expires_at, heartbeat_at,
+  last_error_code, last_error_summary, consolidated_analysis_id,
+  started_at, finished_at, updated_at
+) ON analysis.analysis_batch_items TO analysis_runtime;

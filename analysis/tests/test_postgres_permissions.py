@@ -78,6 +78,64 @@ def test_analysis_runtime_has_append_only_privilege_matrix(
 
 
 @pytest.mark.parametrize(
+    "table_name",
+    [
+        "analysis.analysis_batches",
+        "analysis.analysis_batch_items",
+    ],
+)
+def test_analysis_runtime_has_table_level_job_privileges(
+    table_name: str,
+) -> None:
+    with psycopg.connect(database_url()) as connection:
+        privileges = connection.execute(
+            """
+            SELECT
+              has_table_privilege(current_user, %s, 'SELECT'),
+              has_table_privilege(current_user, %s, 'INSERT'),
+              has_table_privilege(current_user, %s, 'UPDATE'),
+              has_table_privilege(current_user, %s, 'DELETE'),
+              has_table_privilege(current_user, %s, 'TRUNCATE'),
+              has_table_privilege(current_user, %s, 'REFERENCES'),
+              has_table_privilege(current_user, %s, 'TRIGGER')
+            """,
+            (table_name,) * 7,
+        ).fetchone()
+
+    assert privileges == (True, True, False, False, False, False, False)
+
+
+@pytest.mark.parametrize(
+    ("table_name", "mutable_column", "immutable_column"),
+    [
+        ("analysis.analysis_batches", "state", "context_id"),
+        ("analysis.analysis_batch_items", "state", "run_id"),
+    ],
+)
+def test_analysis_runtime_updates_only_mutable_job_columns(
+    table_name: str,
+    mutable_column: str,
+    immutable_column: str,
+) -> None:
+    with psycopg.connect(database_url()) as connection:
+        privileges = connection.execute(
+            """
+            SELECT
+              has_column_privilege(current_user, %s, %s, 'UPDATE'),
+              has_column_privilege(current_user, %s, %s, 'UPDATE')
+            """,
+            (
+                table_name,
+                mutable_column,
+                table_name,
+                immutable_column,
+            ),
+        ).fetchone()
+
+    assert privileges == (True, False)
+
+
+@pytest.mark.parametrize(
     "statement",
     [
         "UPDATE analysis.metric_snapshots SET metric_set = metric_set WHERE false",

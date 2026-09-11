@@ -97,6 +97,7 @@ class AnalysisPipelineProfile(BaseModel):
             raise ValueError("Analysis profile contains duplicate analyzers")
         if set(self.analyzers) != self.REQUIRED_ANALYZERS:
             raise ValueError("The complete v1 analyzer set is required")
+        self.analyzers = sorted(self.analyzers)
         return self
 
 
@@ -312,7 +313,7 @@ class AnalysisPipeline:
             normalization_id=normalization_id,
             context_id=context_reference.context_id,
             context_sha256=context_reference.context_sha256,
-            profile_sha256=self._profile_sha256(analysis_profile),
+            profile_sha256=self.profile_sha256(analysis_profile),
             entity_mention_analysis_id=mention_id,
             recommendation_analysis_id=recommendation_id,
             perception_analysis_id=perception_id,
@@ -474,7 +475,8 @@ class AnalysisPipeline:
             prompt_version=judge.PROMPT_VERSION,
         )
 
-    def _profile_sha256(self, profile: AnalysisPipelineProfile) -> str:
+    def profile_sha256(self, profile: AnalysisPipelineProfile) -> str:
+        """Hash the requested profile together with concrete component versions."""
         resolved = {
             "profile": {
                 "schema_version": profile.schema_version,
