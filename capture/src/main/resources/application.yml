@@ -10,6 +10,10 @@ spring:
   datasource:
     hikari:
       connection-init-sql: SET TIME ZONE 'UTC'
+  session:
+    jdbc:
+      initialize-schema: never
+      table-name: app.spring_session
   mvc:
     problemdetails:
       enabled: true
@@ -17,6 +21,14 @@ server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8085}
   shutdown: graceful
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:12h}
+      cookie:
+        name: ALLEAD_SESSION
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
 management:
   endpoints:
     web:
@@ -29,6 +41,10 @@ logging:
   structured:
     format:
       console: logstash
+app:
+  security:
+    secure-cookies: ${SESSION_COOKIE_SECURE:false}
+    legacy-capture-endpoints-enabled: ${LEGACY_CAPTURE_ENDPOINTS_ENABLED:false}
 capture:
   worker-enabled: ${CAPTURE_WORKER_ENABLED:true}
   concurrency: 2

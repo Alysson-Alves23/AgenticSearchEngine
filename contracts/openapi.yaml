@@ -1,11 +1,56 @@
 openapi: 3.0.3
 info:
-  title: Agent Visibility Engine Capture API
-  version: 1.0.0
-  description: Local capture API with OpenAI Responses and Gemini generateContent adapters. Requests use camelCase; database query projections use snake_case. All times are UTC ISO-8601. No paid calls in the test suite.
+  title: ALLEAD Engine API
+  version: 1.1.0
+  description: Public same-origin application and capture API. Browser clients authenticate with a persistent HttpOnly session cookie and send the CSRF token from XSRF-TOKEN in X-XSRF-TOKEN on unsafe requests. Requests use camelCase; database query projections use snake_case. All times are UTC ISO-8601. No paid calls in the deterministic test suite.
 servers:
   - url: http://127.0.0.1:8085
+security:
+  - cookieAuth: []
 paths:
+  /api/v1/auth/csrf:
+    get:
+      operationId: getCsrfToken
+      security: []
+      responses:
+        '200':
+          description: CSRF token and readable same-origin XSRF-TOKEN cookie
+          content: {application/json: {schema: {$ref: '#/components/schemas/CsrfToken'}}}
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      security: []
+      description: Atomically creates a user, an organization, and its OWNER membership, then establishes a persistent session. Requires X-XSRF-TOKEN.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterInput'}}}}
+      responses:
+        '201': {description: Registered and authenticated, content: {application/json: {schema: {$ref: '#/components/schemas/UserProfile'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      security: []
+      description: Establishes a persistent same-origin session. Requires X-XSRF-TOKEN.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LoginInput'}}}}
+      responses:
+        '200': {description: Authenticated profile, content: {application/json: {schema: {$ref: '#/components/schemas/UserProfile'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      description: Invalidates the current session. Requires X-XSRF-TOKEN.
+      responses:
+        '204': {description: Session invalidated}
+        '403': {$ref: '#/components/responses/Problem'}
+  /api/v1/auth/me:
+    get:
+      operationId: currentUser
+      responses:
+        '200': {description: Current user and active organization memberships, content: {application/json: {schema: {$ref: '#/components/schemas/UserProfile'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
   /api/v1/catalog/providers:
     get:
       operationId: listProviders
@@ -175,6 +220,11 @@ paths:
           content: {'*/*': {schema: {type: string, format: binary}}}
         '404': {$ref: '#/components/responses/Problem'}
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ALLEAD_SESSION
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     RequestId: {name: requestId, in: query, schema: {type: string, format: uuid}}
@@ -206,6 +256,47 @@ components:
               instance: {type: string}
               errors: {type: array, items: {type: object, properties: {field: {type: string}, message: {type: string}}}}
   schemas:
+    CsrfToken:
+      type: object
+      required: [token, headerName]
+      additionalProperties: false
+      properties:
+        token: {type: string}
+        headerName: {type: string, enum: [X-XSRF-TOKEN]}
+    RegisterInput:
+      type: object
+      required: [email, password, displayName, organizationName]
+      additionalProperties: false
+      properties:
+        email: {type: string, format: email, maxLength: 320}
+        password: {type: string, format: password, minLength: 12, maxLength: 72, writeOnly: true}
+        displayName: {type: string, minLength: 1, maxLength: 100}
+        organizationName: {type: string, minLength: 1, maxLength: 200}
+    LoginInput:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: {type: string, format: email, maxLength: 320}
+        password: {type: string, format: password, maxLength: 72, writeOnly: true}
+    OrganizationMembership:
+      type: object
+      required: [organizationId, organizationName, organizationSlug, role]
+      additionalProperties: false
+      properties:
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string}
+        organizationSlug: {type: string}
+        role: {type: string, enum: [OWNER, ADMIN, MEMBER]}
+    UserProfile:
+      type: object
+      required: [userId, email, displayName, memberships]
+      additionalProperties: false
+      properties:
+        userId: {type: string, format: uuid}
+        email: {type: string, format: email}
+        displayName: {type: string}
+        memberships: {type: array, items: {$ref: '#/components/schemas/OrganizationMembership'}}
     Provider:
       type: object
       required: [id, active]

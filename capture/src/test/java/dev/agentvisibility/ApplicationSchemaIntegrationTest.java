@@ -54,6 +54,8 @@ class ApplicationSchemaIntegrationTest {
             "executions",
             "organization_memberships",
             "organizations",
+            "spring_session",
+            "spring_session_attributes",
             "usage_ledger",
             "users",
             "workspace_entities",

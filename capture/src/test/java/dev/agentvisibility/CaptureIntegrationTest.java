@@ -135,6 +135,15 @@ class CaptureIntegrationTest {
   @Autowired TestRestTemplate http;
   UUID revision;
 
+  record Browser(String cookie, String csrfHeader, String csrfToken) {
+    HttpHeaders headers() {
+      HttpHeaders headers = new HttpHeaders();
+      headers.set(HttpHeaders.COOKIE, cookie);
+      headers.set(csrfHeader, csrfToken);
+      return headers;
+    }
+  }
+
   @BeforeEach
   void reset() {
     jdbc.execute(
@@ -180,6 +189,61 @@ class CaptureIntegrationTest {
     return queries.runs(null, jobId, null, 50, 0).getFirst();
   }
 
+  Browser browser() {
+    var csrf = http.getForEntity("/api/v1/auth/csrf", String.class);
+    var csrfBody = json.tree(csrf.getBody());
+    String csrfCookie = responseCookie(csrf, "XSRF-TOKEN");
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.COOKIE, csrfCookie);
+    headers.set(csrfBody.path("headerName").asText(), csrfBody.path("token").asText());
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    String suffix = UUID.randomUUID().toString();
+    var registration =
+        http.exchange(
+            "/api/v1/auth/register",
+            HttpMethod.POST,
+            new HttpEntity<>(
+                Map.of(
+                    "email",
+                    "capture-" + suffix + "@example.test",
+                    "password",
+                    "correct-horse-battery-staple",
+                    "displayName",
+                    "Capture Test",
+                    "organizationName",
+                    "Capture Test Organization"),
+                headers),
+            String.class);
+    assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    String sessionCookie = responseCookie(registration, "ALLEAD_SESSION");
+    HttpHeaders authenticated = new HttpHeaders();
+    authenticated.set(HttpHeaders.COOKIE, sessionCookie);
+    var refreshedCsrf =
+        http.exchange(
+            "/api/v1/auth/csrf",
+            HttpMethod.GET,
+            new HttpEntity<>(authenticated),
+            String.class);
+    var refreshedBody = json.tree(refreshedCsrf.getBody());
+    String refreshedCookie = responseCookie(refreshedCsrf, "XSRF-TOKEN");
+    return new Browser(
+        sessionCookie + "; " + refreshedCookie,
+        refreshedBody.path("headerName").asText(),
+        refreshedBody.path("token").asText());
+  }
+
+  <T> ResponseEntity<T> get(String path, Class<T> type, Browser browser) {
+    return http.exchange(path, HttpMethod.GET, new HttpEntity<>(browser.headers()), type);
+  }
+
+  String responseCookie(ResponseEntity<?> response, String name) {
+    return response.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE).stream()
+        .filter(value -> value.startsWith(name + "="))
+        .map(value -> value.substring(0, value.indexOf(';')))
+        .findFirst()
+        .orElseThrow();
+  }
+
   ProviderAdapter.PreparedRequest prepared(ReservedJob job) {
     Snapshot snapshot = json.read(job.snapshot(), Snapshot.class);
     return adapters.resolve(snapshot.target()).prepare(snapshot);
@@ -190,10 +254,11 @@ class CaptureIntegrationTest {
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-        .isEqualTo(3);
+        .isEqualTo(4);
     assertThat(http.getForEntity("/actuator/health", String.class).getStatusCode())
         .isEqualTo(HttpStatus.OK);
-    HttpHeaders headers = new HttpHeaders();
+    Browser browser = browser();
+    HttpHeaders headers = browser.headers();
     headers.set("Idempotency-Key", "http-flow");
     var accepted =
         http.exchange(
@@ -220,11 +285,11 @@ class CaptureIntegrationTest {
         .isEqualTo("test-model");
     assertThat(record.path("usage").path("input_tokens").asInt()).isEqualTo(10);
     assertThat(((UUID) run.get("id")).version()).isEqualTo(7);
-    assertThat(http.getForEntity("/api/v1/artifacts/" + response + "/body", byte[].class).getBody())
+    assertThat(get("/api/v1/artifacts/" + response + "/body", byte[].class, browser).getBody())
         .isEqualTo(queries.body(response).body());
-    assertThat(http.getForEntity("/api/v1/runs?jobId=" + job.id(), String.class).getStatusCode())
+    assertThat(get("/api/v1/runs?jobId=" + job.id(), String.class, browser).getStatusCode())
         .isEqualTo(HttpStatus.OK);
-    assertThat(http.getForEntity("/api/v1/jobs?limit=0", String.class).getStatusCode())
+    assertThat(get("/api/v1/jobs?limit=0", String.class, browser).getStatusCode())
         .isEqualTo(HttpStatus.BAD_REQUEST);
   }
 
@@ -290,7 +355,13 @@ class CaptureIntegrationTest {
     assertThatThrownBy(() -> probes.submit("invalid", invalid)).isInstanceOf(ApiException.class);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM probe_requests", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM probe_jobs", Integer.class)).isZero();
-    var response = http.postForEntity("/api/v1/probes", s, String.class);
+    Browser browser = browser();
+    var response =
+        http.exchange(
+            "/api/v1/probes",
+            HttpMethod.POST,
+            new HttpEntity<>(s, browser.headers()),
+            String.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(response.getBody()).contains("\"errors\"", "\"detail\"", "\"status\"");
   }
@@ -548,12 +619,17 @@ class CaptureIntegrationTest {
 
   @Test
   void malformedIdentifiersAndMissingCatalogFlagsIdentifyFields() {
-    var invalidId = http.getForEntity("/api/v1/jobs/not-a-uuid", String.class);
+    Browser browser = browser();
+    var invalidId = get("/api/v1/jobs/not-a-uuid", String.class, browser);
     assertThat(invalidId.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(json.tree(invalidId.getBody()).path("errors").get(0).path("field").asText())
         .isEqualTo("id");
     var missingFlag =
-        http.postForEntity("/api/v1/catalog/providers", Map.of("id", "other"), String.class);
+        http.exchange(
+            "/api/v1/catalog/providers",
+            HttpMethod.POST,
+            new HttpEntity<>(Map.of("id", "other"), browser.headers()),
+            String.class);
     assertThat(missingFlag.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(json.tree(missingFlag.getBody()).path("errors").get(0).path("field").asText())
         .isEqualTo("active");
@@ -583,7 +659,8 @@ class CaptureIntegrationTest {
         """;
     REPLY.set(new Reply(200, response, 0, Map.of(), false));
     var specification = geminiSpec(mode, "gemini-test");
-    HttpHeaders headers = new HttpHeaders();
+    Browser browser = browser();
+    HttpHeaders headers = browser.headers();
     headers.set("Idempotency-Key", "gemini-http");
     var accepted =
         http.postForEntity(
@@ -607,14 +684,15 @@ class CaptureIntegrationTest {
     assertThat(request.has("tools")).isEqualTo(mode == SearchMode.AUTO);
     if (mode == SearchMode.AUTO)
       assertThat(request.path("tools").get(0).has("google_search")).isTrue();
-    var runsResponse = http.getForEntity("/api/v1/runs?jobId=" + jobId, String.class);
+    var runsResponse = get("/api/v1/runs?jobId=" + jobId, String.class, browser);
     assertThat(runsResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
     var run = json.tree(runsResponse.getBody()).get(0);
     assertThat(run.path("record").path("provider_status").asText()).isEqualTo("STOP");
     assertThat(run.path("record").path("reported_model").asText()).isEqualTo("gemini-reported");
     assertThat(run.path("record").path("usage").path("totalTokenCount").asInt()).isEqualTo(18);
     UUID artifact = UUID.fromString(run.path("response_artifact_id").asText());
-    byte[] stored = http.getForObject("/api/v1/artifacts/" + artifact + "/body", byte[].class);
+    byte[] stored =
+        get("/api/v1/artifacts/" + artifact + "/body", byte[].class, browser).getBody();
     assertThat(stored).isEqualTo(response.getBytes(StandardCharsets.UTF_8));
     assertThat(queries.artifact(artifact).get("sha256")).isEqualTo(Json.sha256(stored));
     assertThat(json.write(queries.artifact(artifact))).doesNotContain(SECRET, "x-goog-api-key");

@@ -1,5 +1,8 @@
 capture:
   worker-enabled: false
+app:
+  security:
+    legacy-capture-endpoints-enabled: true
 logging:
   level:
     root: WARN
