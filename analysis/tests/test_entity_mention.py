@@ -1,6 +1,8 @@
 import json
 from uuid import UUID
 
+import pytest
+
 from agent_visibility_analysis.normalization.model import (
     NormalizationStatus,
     ProbeEvidence,
@@ -27,9 +29,7 @@ def normalized_probe(text: str | None):
         json.dumps(
             {
                 "modelVersion": "gemini-reported-model",
-                "candidates": [
-                    {"content": {"parts": [{"text": text or ""}]}}
-                ],
+                "candidates": [{"content": {"parts": [{"text": text or ""}]}}],
             }
         ).encode()
         if text is not None
@@ -85,7 +85,7 @@ def test_entity_mention_is_deterministic_and_preserves_auditable_spans() -> None
     assert result.normalization_status is NormalizationStatus.NORMALIZED
     assert result.text_available is True
     assert result.analyzer == "entity-mention"
-    assert result.analyzer_version == "1.0.0"
+    assert result.analyzer_version == "1.1.0"
     assert hubspot.mentioned is True
     assert [mention.text for mention in hubspot.mentions] == [
         "hubspot CRM",
@@ -114,9 +114,57 @@ def test_longest_alias_wins_when_canonical_name_is_nested() -> None:
         ),
     )
 
-    assert [mention.text for mention in result.entities[0].mentions] == [
-        "HubSpot CRM"
-    ]
+    assert [mention.text for mention in result.entities[0].mentions] == ["HubSpot CRM"]
+
+
+@pytest.mark.parametrize(
+    ("entity_name", "response_text", "expected_literal"),
+    [
+        ("Café", "Conheça Cafe\u0301 agora.", "Cafe\u0301"),
+        ("Cafe\u0301", "Conheça Café agora.", "Café"),
+        ("ＡＬＬＥＡＤ", "A solução ALLEAD funciona.", "ALLEAD"),
+        ("Straße", "A marca STRASSE aparece.", "STRASSE"),
+    ],
+)
+def test_unicode_equivalence_preserves_original_literal_offsets(
+    entity_name: str,
+    response_text: str,
+    expected_literal: str,
+) -> None:
+    result = EntityMentionAnalyzer().analyze(
+        normalized_probe(response_text),
+        AnalysisContext(
+            entities=[
+                EntityDefinition(
+                    entity_id=HUBSPOT_ID,
+                    canonical_name=entity_name,
+                )
+            ]
+        ),
+    )
+
+    mention = result.entities[0].mentions[0]
+    assert mention.text == expected_literal
+    assert response_text[mention.start : mention.end] == expected_literal
+
+
+def test_combining_mark_does_not_break_word_boundaries_or_leak_from_span() -> None:
+    response_text = "Cafe\u0301X não é Cafe\u0301."
+    result = EntityMentionAnalyzer().analyze(
+        normalized_probe(response_text),
+        AnalysisContext(
+            entities=[
+                EntityDefinition(
+                    entity_id=HUBSPOT_ID,
+                    canonical_name="Café",
+                )
+            ]
+        ),
+    )
+
+    assert [mention.text for mention in result.entities[0].mentions] == ["Cafe\u0301"]
+    mention = result.entities[0].mentions[0]
+    assert response_text[mention.start : mention.end] == "Cafe\u0301"
 
 
 def test_no_text_produces_non_inferential_empty_observations() -> None:
@@ -126,4 +174,3 @@ def test_no_text_produces_non_inferential_empty_observations() -> None:
     assert result.text_available is False
     assert all(not entity.mentioned for entity in result.entities)
     assert all(entity.mentions == [] for entity in result.entities)
-

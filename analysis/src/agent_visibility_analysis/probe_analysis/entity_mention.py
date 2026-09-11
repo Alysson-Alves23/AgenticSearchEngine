@@ -17,12 +17,13 @@ from agent_visibility_analysis.probe_analysis.model import (
 @dataclass(frozen=True)
 class _NormalizedText:
     value: str
-    original_indices: tuple[int, ...]
+    original_starts: tuple[int, ...]
+    original_ends: tuple[int, ...]
 
 
 class EntityMentionAnalyzer:
     NAME = "entity-mention"
-    VERSION = "1.0.0"
+    VERSION = "1.1.0"
     SCHEMA_VERSION = "1.0"
 
     def analyze(
@@ -86,12 +87,12 @@ class EntityMentionAnalyzer:
         )
         mentions = [
             MentionSpan(
-                start=normalized_text.original_indices[start],
-                end=normalized_text.original_indices[end - 1] + 1,
+                start=normalized_text.original_starts[start],
+                end=normalized_text.original_ends[end - 1],
                 text=text[
-                    normalized_text.original_indices[
+                    normalized_text.original_starts[
                         start
-                    ] : normalized_text.original_indices[end - 1] + 1
+                    ] : normalized_text.original_ends[end - 1]
                 ],
             )
             for start, end in spans
@@ -117,15 +118,36 @@ class EntityMentionAnalyzer:
     @staticmethod
     def _normalize_text(text: str) -> _NormalizedText:
         normalized_chars: list[str] = []
-        original_indices: list[int] = []
-        for original_index, character in enumerate(text):
-            normalized_character = unicodedata.normalize("NFKC", character).casefold()
-            normalized_chars.extend(normalized_character)
-            original_indices.extend([original_index] * len(normalized_character))
+        original_starts: list[int] = []
+        original_ends: list[int] = []
+        for start, end in EntityMentionAnalyzer._unicode_clusters(text):
+            cluster = text[start:end]
+            normalized_cluster = unicodedata.normalize(
+                "NFKC",
+                unicodedata.normalize("NFKC", cluster).casefold(),
+            )
+            normalized_chars.extend(normalized_cluster)
+            original_starts.extend([start] * len(normalized_cluster))
+            original_ends.extend([end] * len(normalized_cluster))
         return _NormalizedText(
             value="".join(normalized_chars),
-            original_indices=tuple(original_indices),
+            original_starts=tuple(original_starts),
+            original_ends=tuple(original_ends),
         )
+
+    @staticmethod
+    def _unicode_clusters(text: str) -> tuple[tuple[int, int], ...]:
+        """Group combining marks with their base for reversible offsets."""
+        if not text:
+            return ()
+        clusters: list[tuple[int, int]] = []
+        start = 0
+        for index, character in enumerate(text[1:], start=1):
+            if not unicodedata.category(character).startswith("M"):
+                clusters.append((start, index))
+                start = index
+        clusters.append((start, len(text)))
+        return tuple(clusters)
 
     @classmethod
     def _find_alias_spans(
