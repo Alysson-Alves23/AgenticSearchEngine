@@ -203,5 +203,9 @@ def test_registry_resolves_gemini_and_reports_missing_pair() -> None:
     assert normalizer.NAME == "gemini-generate-content"
     assert normalizer.VERSION == "1.0.0"
 
+    openai_normalizer = registry.resolve("openai", "responses-api")
+    assert openai_normalizer.NAME == "openai-responses"
+    assert openai_normalizer.VERSION == "1.0.0"
+
     with pytest.raises(NormalizerNotFoundError):
         registry.resolve("unknown", "surface")

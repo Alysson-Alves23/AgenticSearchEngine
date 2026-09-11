@@ -6,6 +6,9 @@ from agent_visibility_analysis.normalization.base import ProbeNormalizer
 from agent_visibility_analysis.normalization.gemini.generate_content import (
     GeminiGenerateContentNormalizer,
 )
+from agent_visibility_analysis.normalization.openai.responses import (
+    OpenAiResponsesNormalizer,
+)
 
 
 class NormalizerNotFoundError(LookupError):
@@ -25,6 +28,11 @@ class NormalizerRegistry:
                     "gemini",
                     "generate-content",
                     GeminiGenerateContentNormalizer(),
+                ),
+                (
+                    "openai",
+                    "responses-api",
+                    OpenAiResponsesNormalizer(),
                 ),
             )
 
