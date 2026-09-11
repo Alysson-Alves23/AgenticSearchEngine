@@ -28,6 +28,17 @@ class ProbeNormalizationService:
         """Return the provider/version registrations used by this service."""
         return self._registry.registrations()
 
+    def normalizer_identity(self, evidence: ProbeEvidence) -> tuple[str, str]:
+        """Resolve the persistence identity without parsing the response body."""
+        try:
+            normalizer = self._registry.resolve(
+                evidence.provider,
+                evidence.surface,
+            )
+        except NormalizerNotFoundError:
+            return self.UNSUPPORTED_NORMALIZER, self.UNSUPPORTED_VERSION
+        return normalizer.NAME, normalizer.VERSION
+
     def normalize(self, evidence: ProbeEvidence) -> NormalizedProbe:
         try:
             normalizer = self._registry.resolve(

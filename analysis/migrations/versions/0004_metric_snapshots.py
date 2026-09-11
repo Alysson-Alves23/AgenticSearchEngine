@@ -2,7 +2,6 @@
 
 from alembic import op
 
-
 revision = "0004_metric_snapshots"
 down_revision = "0003_analysis_doc_key"
 branch_labels = None

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
 from hashlib import sha256
+from typing import Any
 from uuid import UUID, uuid4
 
 import orjson
@@ -12,6 +15,20 @@ from psycopg.types.json import Jsonb
 
 class NormalizationConflictError(RuntimeError):
     """Raised when one versioned key maps to different normalized bytes."""
+
+
+@dataclass(frozen=True)
+class PersistedNormalization:
+    id: UUID
+    run_id: UUID
+    normalizer: str
+    normalizer_version: str
+    document: dict[str, Any]
+    normalized_sha256: str
+    created_at: datetime
+
+    def as_normalized_probe(self) -> NormalizedProbe:
+        return NormalizedProbe.model_validate(self.document)
 
 
 class NormalizationRepository:
@@ -107,3 +124,38 @@ class NormalizationRepository:
                 (run_id, normalizer, normalizer_version),
             )
             return cursor.fetchone() is not None
+
+    def find(
+        self,
+        run_id: UUID,
+        normalizer: str,
+        normalizer_version: str,
+    ) -> PersistedNormalization | None:
+        """Load one exact versioned normalization for deterministic reuse."""
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                    SELECT id, run_id, normalizer, normalizer_version,
+                           normalized_document, normalized_sha256, created_at
+                    FROM analysis.probe_normalizations
+                    WHERE run_id = %s
+                      AND normalizer = %s
+                      AND normalizer_version = %s
+                    """,
+                (run_id, normalizer, normalizer_version),
+            )
+            row = cursor.fetchone()
+
+        if row is None:
+            return None
+        if not isinstance(row[4], dict):
+            raise TypeError("Persisted normalized document is not an object")
+        return PersistedNormalization(
+            id=row[0],
+            run_id=row[1],
+            normalizer=row[2],
+            normalizer_version=row[3],
+            document=row[4],
+            normalized_sha256=row[5],
+            created_at=row[6],
+        )

@@ -2,7 +2,6 @@
 
 from alembic import op
 
-
 revision = "0002_probe_analyses"
 down_revision = "0001_probe_normalizations"
 branch_labels = None

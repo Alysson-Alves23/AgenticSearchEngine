@@ -68,3 +68,25 @@ class CaptureEvidenceRepository:
             response_body=response_body,
             outcome=outcome,
         )
+
+    def query_text(self, run_id: UUID) -> str:
+        """Read the immutable query snapshot used by the captured Run."""
+        with self._connect() as connection:
+            connection.execute("SET TRANSACTION READ ONLY")
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT r.record #>> '{snapshot,queryText}'
+                    FROM public.probe_runs AS r
+                    WHERE r.id = %s
+                    """,
+                    (run_id,),
+                )
+                row = cursor.fetchone()
+
+        if row is None:
+            raise CaptureRunNotFoundError(f"Capture run not found: {run_id}")
+        query_text = row[0]
+        if not isinstance(query_text, str) or not query_text.strip():
+            raise ValueError(f"Capture run has no immutable query text: {run_id}")
+        return query_text

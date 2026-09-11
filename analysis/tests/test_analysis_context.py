@@ -5,7 +5,6 @@ from uuid import UUID
 
 import psycopg
 import pytest
-
 from agent_visibility_analysis.normalization.model import (
     NormalizationProvenance,
     NormalizationStatus,

@@ -152,6 +152,13 @@ Invoke-PsqlFile $testDbName $AdminDatabaseUrl 'analysis/sql/permissions.sql'
 Invoke-PsqlFile $testDbName $AdminDatabaseUrl `
     'analysis/tests/fixtures/capture_runs.sql'
 
+$expectedHead = (& 'analysis/.venv/Scripts/alembic.exe' `
+    -c 'analysis/alembic.ini' heads --resolve-dependencies |
+    Select-Object -First 1).Split(' ')[0].Trim()
+if ($LASTEXITCODE -ne 0 -or -not $expectedHead) {
+    throw 'Could not resolve the expected Alembic head'
+}
+
 $head = if ($useDockerPsql) {
     & docker compose --env-file .env -f $composeFile exec -T postgres `
         psql -U $dbUser -d $testDbName -tAc `
@@ -160,7 +167,7 @@ $head = if ($useDockerPsql) {
     & $PsqlPath $AdminDatabaseUrl -tAc `
         "SELECT version_num FROM analysis.alembic_version"
 }
-if ($LASTEXITCODE -ne 0 -or $head.Trim() -ne '0004_metric_snapshots') {
+if ($LASTEXITCODE -ne 0 -or $head.Trim() -ne $expectedHead) {
     throw "Unexpected Alembic head: $($head.Trim())"
 }
 
@@ -168,4 +175,4 @@ $env:ANALYSIS_TEST_DATABASE_URL = $RuntimeDatabaseUrl
 & 'analysis/.venv/Scripts/python.exe' -m pytest -q -rs 'analysis/tests'
 if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL integration tests failed' }
 
-Write-Host 'PostgreSQL operational gate passed at Alembic head 0004_metric_snapshots.'
+Write-Host "PostgreSQL operational gate passed at Alembic head $expectedHead."
