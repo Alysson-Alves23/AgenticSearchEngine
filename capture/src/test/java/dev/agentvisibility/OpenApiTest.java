@@ -17,7 +17,8 @@ class OpenApiTest {
     assertThat(document.get("openapi")).isEqualTo("3.0.3");
     inspect(document, document);
     var paths = (Map<?, ?>) document.get("paths");
-    assertThat(paths.size()).isEqualTo(29);
+    assertThat(paths.size()).isEqualTo(30);
+    assertThat(paths.containsKey("/api/v1/workspaces/{workspaceId}/available-targets")).isTrue();
   }
 
   private void inspect(Object value, Map<String, Object> root) {

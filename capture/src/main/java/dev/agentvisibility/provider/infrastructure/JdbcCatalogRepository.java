@@ -75,7 +75,7 @@ public class JdbcCatalogRepository implements CatalogRepository {
             SELECT p.active AND s.active AND m.active AS active,m.web_search_supported
             FROM models m JOIN surfaces s ON s.provider_id=m.provider_id AND s.id=m.surface_id
             JOIN providers p ON p.id=m.provider_id
-            WHERE m.provider_id=? AND m.surface_id=? AND m.id=? FOR SHARE OF p,s,m
+            WHERE m.provider_id=? AND m.surface_id=? AND m.id=?
             """,
             (r, n) ->
                 new TargetAvailability(

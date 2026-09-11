@@ -151,6 +151,14 @@ paths:
         '400': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/available-targets:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
+    get:
+      operationId: listOperationalWorkspaceTargets
+      description: Returns only provider/model combinations that pass the complete adapter, normalization, analysis, catalog, credential, production-enable, and matching live-validation gate.
+      responses:
+        '200': {description: End-to-end operational targets available for selection, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ProviderCapability'}}}}}
+        '404': {$ref: '#/components/responses/Problem'}
   /api/v1/workspaces/{workspaceId}/protocol-variants:
     parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
     get:
@@ -546,6 +554,28 @@ components:
         state: {$ref: '#/components/schemas/WorkspaceState'}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    ProviderCapability:
+      type: object
+      required: [provider, surface, model, credentialProfileId, captureAdapterExists, normalizerExists, analysisSupportsNormalizedContract, modelRegistered, catalogActive, credentialConfigured, productionEnabled, liveValidationPassed, webSearchSupported, normalizer, normalizerVersion, normalizedSchemaVersion, operational]
+      additionalProperties: false
+      properties:
+        provider: {type: string}
+        surface: {type: string}
+        model: {type: string}
+        credentialProfileId: {type: string}
+        captureAdapterExists: {type: boolean}
+        normalizerExists: {type: boolean}
+        analysisSupportsNormalizedContract: {type: boolean}
+        modelRegistered: {type: boolean}
+        catalogActive: {type: boolean}
+        credentialConfigured: {type: boolean}
+        productionEnabled: {type: boolean}
+        liveValidationPassed: {type: boolean}
+        webSearchSupported: {type: boolean}
+        normalizer: {type: string}
+        normalizerVersion: {type: string}
+        normalizedSchemaVersion: {type: string}
+        operational: {type: boolean, enum: [true]}
     WorkspaceProtocolVariantInput:
       type: object
       required: [protocolKey, version, webSearch, maxOutputTokens]

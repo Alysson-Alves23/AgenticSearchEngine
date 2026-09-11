@@ -22,4 +22,8 @@ public class ProviderRegistry {
                 ApiException.invalid(
                     "targets", "No adapter implemented for this provider/surface"));
   }
+
+  public boolean supports(ExecutionTarget target) {
+    return adapters.stream().anyMatch(adapter -> adapter.supports(target));
+  }
 }

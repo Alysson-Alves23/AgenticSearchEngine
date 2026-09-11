@@ -2,6 +2,7 @@ package dev.agentvisibility.workspace.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.agentvisibility.identity.application.AuthenticatedPrincipal;
+import dev.agentvisibility.provider.application.ProviderCapabilityService;
 import dev.agentvisibility.shared.Json;
 import dev.agentvisibility.workspace.application.WorkspaceRepository;
 import dev.agentvisibility.workspace.application.WorkspaceService;
@@ -173,6 +174,13 @@ public class WorkspaceController {
       @AuthenticationPrincipal AuthenticatedPrincipal principal,
       @PathVariable UUID workspaceId) {
     return service.targets(principal.userId(), workspaceId).stream().map(this::target).toList();
+  }
+
+  @GetMapping("/{workspaceId}/available-targets")
+  public List<ProviderCapabilityService.Capability> availableTargets(
+      @AuthenticationPrincipal AuthenticatedPrincipal principal,
+      @PathVariable UUID workspaceId) {
+    return service.availableTargets(principal.userId(), workspaceId);
   }
 
   @PutMapping("/{workspaceId}/targets")

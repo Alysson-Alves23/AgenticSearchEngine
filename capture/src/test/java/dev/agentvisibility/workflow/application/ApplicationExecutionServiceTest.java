@@ -10,11 +10,10 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dev.agentvisibility.identity.domain.OrganizationRole;
-import dev.agentvisibility.provider.application.CatalogRepository;
+import dev.agentvisibility.provider.application.ProviderCapabilityService;
 import dev.agentvisibility.provider.application.ProviderAdapter;
 import dev.agentvisibility.provider.application.ProviderRegistry;
 import dev.agentvisibility.shared.ApiException;
-import dev.agentvisibility.shared.CaptureSettings;
 import dev.agentvisibility.shared.Json;
 import dev.agentvisibility.workflow.domain.ApplicationExecution;
 import dev.agentvisibility.workflow.domain.ExecutionConfiguration.AnalysisProfile;
@@ -23,12 +22,10 @@ import dev.agentvisibility.workflow.domain.ExecutionState;
 import dev.agentvisibility.workspace.application.WorkspaceRepository;
 import dev.agentvisibility.workspace.domain.WorkspaceEntityRole;
 import dev.agentvisibility.workspace.domain.WorkspaceState;
-import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,7 +38,7 @@ class ApplicationExecutionServiceTest {
   private final WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
   private final ApplicationExecutionRepository executions =
       mock(ApplicationExecutionRepository.class);
-  private final CatalogRepository catalog = mock(CatalogRepository.class);
+  private final ProviderCapabilityService capabilities = mock(ProviderCapabilityService.class);
   private final ProviderAdapter adapter = mock(ProviderAdapter.class);
   private final Json json =
       new Json(
@@ -64,26 +61,12 @@ class ApplicationExecutionServiceTest {
   @BeforeEach
   void setUp() {
     ProviderRegistry providers = new ProviderRegistry(List.of(adapter));
-    CaptureSettings settings =
-        new CaptureSettings(
-            false,
-            1,
-            60,
-            30,
-            3,
-            30,
-            "test",
-            "test",
-            URI.create("http://127.0.0.1:1"),
-            URI.create("http://127.0.0.1:1"),
-            Map.of("gemini", "test-secret"));
     service =
         new ApplicationExecutionService(
             workspaces,
             executions,
-            catalog,
+            capabilities,
             providers,
-            settings,
             json,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -122,8 +105,26 @@ class ApplicationExecutionServiceTest {
     when(workspaces.protocolVariants(workspaceId))
         .thenReturn(List.of(protocol(protocol1, "organic"), protocol(protocol2, "concise")));
     when(adapter.supports(any())).thenReturn(true);
-    when(catalog.availability(any()))
-        .thenReturn(Optional.of(new CatalogRepository.TargetAvailability(true, true)));
+    when(capabilities.requireOperational(any(), any()))
+        .thenReturn(
+            new ProviderCapabilityService.Capability(
+                "gemini",
+                "generate-content",
+                "model",
+                "gemini",
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                "gemini-generate-content",
+                "1.0.0",
+                "1.0",
+                true));
   }
 
   @Test

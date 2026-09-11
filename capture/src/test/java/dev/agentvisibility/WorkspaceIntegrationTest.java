@@ -11,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.agentvisibility.provider.application.CatalogRepository;
+import dev.agentvisibility.provider.application.ProviderCapabilityRepository;
+import dev.agentvisibility.provider.application.ProviderCapabilityRepository.LiveValidationStatus;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,12 +49,14 @@ class WorkspaceIntegrationTest {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add("capture.credentials.gemini", () -> "integration-secret");
   }
 
   @Autowired MockMvc http;
   @Autowired JdbcTemplate jdbc;
   @Autowired ObjectMapper json;
   @Autowired CatalogRepository catalog;
+  @Autowired ProviderCapabilityRepository capabilities;
 
   @BeforeEach
   void clearApplicationState() {
@@ -121,6 +126,14 @@ class WorkspaceIntegrationTest {
     catalog.save(
         new CatalogRepository.Model(
             "gemini", "generate-content", "workspace-model", true, true));
+    enableGemini("workspace-model");
+    http.perform(
+            get("/api/v1/workspaces/{id}/available-targets", workspaceId)
+                .cookie(owner.session()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].provider").value("gemini"))
+        .andExpect(jsonPath("$[0].model").value("workspace-model"))
+        .andExpect(jsonPath("$[0].operational").value(true));
     JsonNode targets =
         mutate(
             put("/api/v1/workspaces/{id}/targets", workspaceId),
@@ -246,7 +259,26 @@ class WorkspaceIntegrationTest {
 
     catalog.save(
         new CatalogRepository.Model(
+            "gemini", "generate-content", "unvalidated-workspace-model", true, true));
+    http.perform(
+            get("/api/v1/workspaces/{id}/available-targets", workspaceId)
+                .cookie(owner.session()))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$[?(@.model == 'unvalidated-workspace-model')]").isEmpty());
+    mutate(
+        put("/api/v1/workspaces/{id}/targets", workspaceId),
+        owner,
+        """
+        {"targets":[{"provider":"gemini","surface":"generate-content",
+          "model":"unvalidated-workspace-model","credentialProfileId":"gemini"}]}
+        """,
+        400);
+
+    catalog.save(
+        new CatalogRepository.Model(
             "gemini", "generate-content", "inactive-workspace-model", false, true));
+    enableGemini("inactive-workspace-model");
     mutate(
         put("/api/v1/workspaces/{id}/targets", workspaceId),
         owner,
@@ -261,6 +293,22 @@ class WorkspaceIntegrationTest {
                 Integer.class,
                 UUID.fromString(workspaceId)))
         .isZero();
+  }
+
+  private void enableGemini(String model) {
+    capabilities.save(
+        new ProviderCapabilityRepository.Validation(
+            "gemini",
+            "generate-content",
+            model,
+            "gemini",
+            true,
+            LiveValidationStatus.PASSED,
+            "gemini-generate-content",
+            "1.0.0",
+            "1.0",
+            Instant.parse("2026-09-11T12:00:00Z"),
+            "integration-test"));
   }
 
   private Session register(String email, String displayName, String organizationName)

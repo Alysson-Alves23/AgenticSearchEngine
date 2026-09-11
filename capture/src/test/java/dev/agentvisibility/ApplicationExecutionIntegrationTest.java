@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.agentvisibility.identity.application.IdentityService;
 import dev.agentvisibility.provider.application.CatalogRepository;
+import dev.agentvisibility.provider.application.ProviderCapabilityRepository;
+import dev.agentvisibility.provider.application.ProviderCapabilityRepository.LiveValidationStatus;
 import dev.agentvisibility.workflow.application.ApplicationExecutionService;
 import dev.agentvisibility.workflow.domain.ExecutionConfiguration.AnalysisProfile;
 import dev.agentvisibility.workflow.domain.ExecutionConfiguration.LocaleSnapshot;
 import dev.agentvisibility.workspace.application.WorkspaceService;
 import dev.agentvisibility.workspace.domain.WorkspaceEntityRole;
 import java.util.List;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,7 @@ class ApplicationExecutionIntegrationTest {
   @Autowired WorkspaceService workspaces;
   @Autowired ApplicationExecutionService executions;
   @Autowired CatalogRepository catalog;
+  @Autowired ProviderCapabilityRepository capabilities;
   @Autowired JdbcTemplate jdbc;
 
   @BeforeEach
@@ -74,6 +78,19 @@ class ApplicationExecutionIntegrationTest {
     catalog.save(
         new CatalogRepository.Model(
             "gemini", "generate-content", "execution-model", true, true));
+    capabilities.save(
+        new ProviderCapabilityRepository.Validation(
+            "gemini",
+            "generate-content",
+            "execution-model",
+            "gemini",
+            true,
+            LiveValidationStatus.PASSED,
+            "gemini-generate-content",
+            "1.0.0",
+            "1.0",
+            Instant.parse("2026-09-11T12:00:00Z"),
+            "integration-test"));
     var target =
         workspaces
             .replaceTargets(

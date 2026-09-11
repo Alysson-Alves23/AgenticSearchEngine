@@ -2,8 +2,7 @@ package dev.agentvisibility.workspace.application;
 
 import dev.agentvisibility.identity.domain.OrganizationRole;
 import dev.agentvisibility.probe.application.ProbeService;
-import dev.agentvisibility.provider.application.CatalogRepository;
-import dev.agentvisibility.provider.application.ProviderRegistry;
+import dev.agentvisibility.provider.application.ProviderCapabilityService;
 import dev.agentvisibility.provider.domain.ExecutionTarget;
 import dev.agentvisibility.shared.ApiException;
 import dev.agentvisibility.shared.Ids;
@@ -30,18 +29,15 @@ public class WorkspaceService {
 
   private final WorkspaceRepository repository;
   private final ProbeService probes;
-  private final CatalogRepository catalog;
-  private final ProviderRegistry providers;
+  private final ProviderCapabilityService capabilities;
 
   public WorkspaceService(
       WorkspaceRepository repository,
       ProbeService probes,
-      CatalogRepository catalog,
-      ProviderRegistry providers) {
+      ProviderCapabilityService capabilities) {
     this.repository = repository;
     this.probes = probes;
-    this.catalog = catalog;
-    this.providers = providers;
+    this.capabilities = capabilities;
   }
 
   @Transactional(readOnly = true)
@@ -162,6 +158,13 @@ public class WorkspaceService {
     return repository.targets(workspaceId);
   }
 
+  @Transactional(readOnly = true)
+  public List<ProviderCapabilityService.Capability> availableTargets(
+      UUID userId, UUID workspaceId) {
+    access(userId, workspaceId, false);
+    return capabilities.operationalTargets();
+  }
+
   @Transactional
   public List<WorkspaceRepository.Target> replaceTargets(
       UUID userId, UUID workspaceId, List<TargetInput> targets) {
@@ -181,12 +184,7 @@ public class WorkspaceService {
                       identifier(input.credentialProfileId(), "credentialProfileId");
                   ExecutionTarget target =
                       new ExecutionTarget(provider, surface, model, credential);
-                  providers.resolve(target);
-                  catalog
-                      .availability(target)
-                      .filter(CatalogRepository.TargetAvailability::active)
-                      .orElseThrow(
-                          () -> ApiException.invalid("targets", "Target is not active"));
+                  capabilities.requireOperational(target, "targets");
                   String identity = provider + "\n" + surface + "\n" + model + "\n" + credential;
                   if (!identities.add(identity)) {
                     throw ApiException.invalid("targets", "Duplicate target");

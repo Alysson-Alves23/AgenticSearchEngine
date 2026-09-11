@@ -2,11 +2,10 @@ package dev.agentvisibility.workflow.application;
 
 import dev.agentvisibility.identity.domain.OrganizationRole;
 import dev.agentvisibility.probe.domain.ProbeSpecification;
-import dev.agentvisibility.provider.application.CatalogRepository;
+import dev.agentvisibility.provider.application.ProviderCapabilityService;
 import dev.agentvisibility.provider.application.ProviderRegistry;
 import dev.agentvisibility.provider.domain.ExecutionTarget;
 import dev.agentvisibility.shared.ApiException;
-import dev.agentvisibility.shared.CaptureSettings;
 import dev.agentvisibility.shared.Ids;
 import dev.agentvisibility.shared.Json;
 import dev.agentvisibility.workflow.domain.ApplicationExecution;
@@ -63,9 +62,8 @@ public class ApplicationExecutionService {
 
   private final WorkspaceRepository workspaces;
   private final ApplicationExecutionRepository executions;
-  private final CatalogRepository catalog;
+  private final ProviderCapabilityService capabilities;
   private final ProviderRegistry providers;
-  private final CaptureSettings captureSettings;
   private final Json json;
   private final Clock clock;
 
@@ -73,26 +71,23 @@ public class ApplicationExecutionService {
   public ApplicationExecutionService(
       WorkspaceRepository workspaces,
       ApplicationExecutionRepository executions,
-      CatalogRepository catalog,
+      ProviderCapabilityService capabilities,
       ProviderRegistry providers,
-      CaptureSettings captureSettings,
       Json json) {
-    this(workspaces, executions, catalog, providers, captureSettings, json, Clock.systemUTC());
+    this(workspaces, executions, capabilities, providers, json, Clock.systemUTC());
   }
 
   ApplicationExecutionService(
       WorkspaceRepository workspaces,
       ApplicationExecutionRepository executions,
-      CatalogRepository catalog,
+      ProviderCapabilityService capabilities,
       ProviderRegistry providers,
-      CaptureSettings captureSettings,
       Json json,
       Clock clock) {
     this.workspaces = workspaces;
     this.executions = executions;
-    this.catalog = catalog;
+    this.capabilities = capabilities;
     this.providers = providers;
-    this.captureSettings = captureSettings;
     this.json = json;
     this.clock = clock;
   }
@@ -245,21 +240,13 @@ public class ApplicationExecutionService {
       ExecutionTarget target =
           new ExecutionTarget(
               value.provider(), value.surface(), value.model(), value.credentialProfileId());
-      var availability =
-          catalog
-              .availability(target)
-              .filter(CatalogRepository.TargetAvailability::active)
-              .orElseThrow(() -> ApiException.invalid("targetIds", "Target is not active"));
-      String credential = captureSettings.credential(value.credentialProfileId());
-      if (credential == null || credential.isBlank()) {
-        throw ApiException.invalid("targetIds", "Target credential is not configured");
-      }
+      var capability = capabilities.requireOperational(target, "targetIds");
       var adapter = providers.resolve(target);
       for (WorkspaceRepository.ProtocolVariant protocol : protocols) {
         ProbeSpecification.SearchMode searchMode =
             ProbeSpecification.SearchMode.valueOf(protocol.webSearch());
         if (searchMode != ProbeSpecification.SearchMode.OFF
-            && !availability.webSearchSupported()) {
+            && !capability.webSearchSupported()) {
           throw ApiException.invalid("protocolVariantIds", "Target does not support web search");
         }
         adapter.validate(
