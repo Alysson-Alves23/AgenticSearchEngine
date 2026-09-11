@@ -87,7 +87,7 @@ public class JdbcWorkspaceRepository implements WorkspaceRepository {
         WHERE w.id = ? AND m.user_id = ?
           AND m.state = 'ACTIVE' AND o.state = 'ACTIVE'
         """
-            + (lock ? " FOR SHARE OF w, m, o" : "");
+            + (lock ? " FOR UPDATE OF w" : "");
     return jdbc.query(
             sql,
             (result, row) ->
