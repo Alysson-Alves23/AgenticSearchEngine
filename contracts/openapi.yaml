@@ -51,6 +51,122 @@ paths:
       responses:
         '200': {description: Current user and active organization memberships, content: {application/json: {schema: {$ref: '#/components/schemas/UserProfile'}}}}
         '401': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces:
+    get:
+      operationId: listWorkspaces
+      responses:
+        '200': {description: Active workspaces visible to the authenticated member, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Workspace'}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createWorkspace
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateWorkspaceInput'}}}}
+      responses:
+        '201': {description: Workspace created by an OWNER or ADMIN, content: {application/json: {schema: {$ref: '#/components/schemas/Workspace'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
+    get:
+      operationId: getWorkspace
+      responses:
+        '200': {description: Tenant-scoped workspace, content: {application/json: {schema: {$ref: '#/components/schemas/Workspace'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: updateWorkspace
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateWorkspaceInput'}}}}
+      responses:
+        '200': {description: Updated workspace, content: {application/json: {schema: {$ref: '#/components/schemas/Workspace'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/entities:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
+    get:
+      operationId: listWorkspaceEntities
+      responses:
+        '200': {description: Owned and competitor entities, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/WorkspaceEntity'}}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createWorkspaceEntity
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceEntityInput'}}}}
+      responses:
+        '201': {description: Entity created, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceEntity'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/entities/{entityId}/aliases:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}, {$ref: '#/components/parameters/EntityId'}]
+    post:
+      operationId: addWorkspaceEntityAlias
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EntityAliasInput'}}}}
+      responses:
+        '201': {description: Alias added, content: {application/json: {schema: {$ref: '#/components/schemas/EntityAlias'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/entities/{entityId}/domains:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}, {$ref: '#/components/parameters/EntityId'}]
+    post:
+      operationId: addWorkspaceEntityDomain
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EntityDomainInput'}}}}
+      responses:
+        '201': {description: Domain added, content: {application/json: {schema: {$ref: '#/components/schemas/EntityDomain'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/queries:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
+    get:
+      operationId: listWorkspaceQueries
+      responses:
+        '200': {description: Workspace query links resolved to their latest immutable revision, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/WorkspaceQuery'}}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createWorkspaceQuery
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceQueryInput'}}}}
+      responses:
+        '201': {description: Query and first revision created and linked, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceQuery'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/targets:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
+    get:
+      operationId: listWorkspaceTargets
+      responses:
+        '200': {description: Active operational targets, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/WorkspaceTarget'}}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+    put:
+      operationId: replaceWorkspaceTargets
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceTargetsInput'}}}}
+      responses:
+        '200': {description: Complete replacement of active targets, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/WorkspaceTarget'}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+  /api/v1/workspaces/{workspaceId}/protocol-variants:
+    parameters: [{$ref: '#/components/parameters/WorkspaceId'}]
+    get:
+      operationId: listWorkspaceProtocolVariants
+      responses:
+        '200': {description: Active protocol variants, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/WorkspaceProtocolVariant'}}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createWorkspaceProtocolVariant
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceProtocolVariantInput'}}}}
+      responses:
+        '201': {description: Protocol variant created, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceProtocolVariant'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
   /api/v1/catalog/providers:
     get:
       operationId: listProviders
@@ -227,6 +343,8 @@ components:
       name: ALLEAD_SESSION
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    WorkspaceId: {name: workspaceId, in: path, required: true, schema: {type: string, format: uuid}}
+    EntityId: {name: entityId, in: path, required: true, schema: {type: string, format: uuid}}
     RequestId: {name: requestId, in: query, schema: {type: string, format: uuid}}
     JobId: {name: jobId, in: query, schema: {type: string, format: uuid}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
@@ -297,6 +415,162 @@ components:
         email: {type: string, format: email}
         displayName: {type: string}
         memberships: {type: array, items: {$ref: '#/components/schemas/OrganizationMembership'}}
+    WorkspaceState: {type: string, enum: [ACTIVE, ARCHIVED]}
+    Workspace:
+      type: object
+      required: [id, organizationId, name, slug, state, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        name: {type: string}
+        slug: {type: string}
+        state: {$ref: '#/components/schemas/WorkspaceState'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CreateWorkspaceInput:
+      type: object
+      required: [organizationId, name]
+      additionalProperties: false
+      properties:
+        organizationId: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 200}
+        slug: {type: string, maxLength: 100, pattern: '^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$'}
+    UpdateWorkspaceInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        slug: {type: string, maxLength: 100, pattern: '^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$'}
+        state: {$ref: '#/components/schemas/WorkspaceState'}
+    WorkspaceEntity:
+      type: object
+      required: [id, workspaceId, canonicalName, role, state, aliases, domains, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        canonicalName: {type: string}
+        role: {type: string, enum: [OWNED, COMPETITOR]}
+        state: {$ref: '#/components/schemas/WorkspaceState'}
+        aliases: {type: array, items: {type: string}}
+        domains: {type: array, items: {type: string}}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkspaceEntityInput:
+      type: object
+      required: [canonicalName, role]
+      additionalProperties: false
+      properties:
+        canonicalName: {type: string, minLength: 1, maxLength: 200}
+        role: {type: string, enum: [OWNED, COMPETITOR]}
+    EntityAliasInput:
+      type: object
+      required: [alias]
+      additionalProperties: false
+      properties: {alias: {type: string, minLength: 1, maxLength: 200}}
+    EntityAlias:
+      type: object
+      required: [id, entityId, alias, createdAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        entityId: {type: string, format: uuid}
+        alias: {type: string}
+        createdAt: {type: string, format: date-time}
+    EntityDomainInput:
+      type: object
+      required: [domain]
+      additionalProperties: false
+      properties: {domain: {type: string, minLength: 1, maxLength: 253}}
+    EntityDomain:
+      type: object
+      required: [id, entityId, domain, createdAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        entityId: {type: string, format: uuid}
+        domain: {type: string}
+        createdAt: {type: string, format: date-time}
+    WorkspaceQueryInput:
+      type: object
+      required: [queryText]
+      additionalProperties: false
+      properties:
+        queryText: {type: string, minLength: 1, maxLength: 32000}
+        label: {type: string, minLength: 1, maxLength: 200}
+    WorkspaceQuery:
+      type: object
+      required: [id, workspaceId, queryId, revisionId, revision, queryText, state, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        queryId: {type: string, format: uuid}
+        revisionId: {type: string, format: uuid}
+        revision: {type: integer, minimum: 1}
+        queryText: {type: string}
+        label: {type: string, nullable: true}
+        state: {$ref: '#/components/schemas/WorkspaceState'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkspaceTargetInput:
+      type: object
+      required: [provider, surface, model, credentialProfileId]
+      additionalProperties: false
+      properties:
+        provider: {type: string, minLength: 1, maxLength: 200}
+        surface: {type: string, minLength: 1, maxLength: 200}
+        model: {type: string, minLength: 1, maxLength: 200}
+        credentialProfileId: {type: string, minLength: 1, maxLength: 200}
+        options: {type: object, additionalProperties: true}
+    WorkspaceTargetsInput:
+      type: object
+      required: [targets]
+      additionalProperties: false
+      properties:
+        targets: {type: array, maxItems: 50, uniqueItems: true, items: {$ref: '#/components/schemas/WorkspaceTargetInput'}}
+    WorkspaceTarget:
+      type: object
+      required: [id, workspaceId, provider, surface, model, credentialProfileId, options, state, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        provider: {type: string}
+        surface: {type: string}
+        model: {type: string}
+        credentialProfileId: {type: string}
+        options: {type: object, additionalProperties: true}
+        state: {$ref: '#/components/schemas/WorkspaceState'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkspaceProtocolVariantInput:
+      type: object
+      required: [protocolKey, version, webSearch, maxOutputTokens]
+      additionalProperties: false
+      properties:
+        protocolKey: {type: string, minLength: 1, maxLength: 200}
+        version: {type: string, minLength: 1, maxLength: 200}
+        instructions: {type: string, nullable: true, maxLength: 32000}
+        webSearch: {type: string, enum: ['OFF', AUTO, REQUIRED]}
+        maxOutputTokens: {type: integer, minimum: 16, maximum: 32768}
+    WorkspaceProtocolVariant:
+      type: object
+      required: [id, workspaceId, protocolKey, version, webSearch, maxOutputTokens, state, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        protocolKey: {type: string}
+        version: {type: string}
+        instructions: {type: string, nullable: true}
+        webSearch: {type: string, enum: ['OFF', AUTO, REQUIRED]}
+        maxOutputTokens: {type: integer}
+        state: {$ref: '#/components/schemas/WorkspaceState'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
     Provider:
       type: object
       required: [id, active]
