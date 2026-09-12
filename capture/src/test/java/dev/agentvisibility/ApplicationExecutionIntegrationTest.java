@@ -122,7 +122,12 @@ class ApplicationExecutionIntegrationTest {
             new LocaleSnapshot("pt-BR", "BR", "America/Sao_Paulo", "São Paulo", "SP"),
             new AnalysisProfile(
                 "analysis-profile/1.0",
-                List.of("entity_mention", "recommendation", "perception", "ranking")));
+                List.of(
+                    "entity_mention",
+                    "recommendation",
+                    "perception",
+                    "ranking",
+                    "citation_attribution")));
 
     var first = executions.create(profile.userId(), workspace.id(), "execution-1", request);
     var replay = executions.create(profile.userId(), workspace.id(), "execution-1", request);
@@ -131,6 +136,12 @@ class ApplicationExecutionIntegrationTest {
     assertThat(first.logicalSamples()).isEqualTo(2);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM app.executions", Integer.class))
         .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT capture_queued FROM app.executions WHERE id = ?",
+                Integer.class,
+                first.id()))
+        .isEqualTo(2);
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM app.execution_items WHERE execution_id = ?",

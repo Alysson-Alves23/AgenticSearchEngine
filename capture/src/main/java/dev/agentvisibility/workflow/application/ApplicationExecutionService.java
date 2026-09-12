@@ -307,14 +307,14 @@ public class ApplicationExecutionService {
     }
     AnalysisProfile profile = request.analysisProfile();
     if (profile == null
-        || profile.schemaVersion() == null
-        || profile.schemaVersion().isBlank()
+        || !"analysis-profile/1.0".equals(profile.schemaVersion())
         || profile.analyzers() == null
-        || profile.analyzers().isEmpty()
+        || profile.analyzers().size() != SUPPORTED_ANALYZERS.size()
         || profile.analyzers().stream()
             .anyMatch(value -> value == null || !SUPPORTED_ANALYZERS.contains(value))
-        || new HashSet<>(profile.analyzers()).size() != profile.analyzers().size()) {
-      throw ApiException.invalid("analysisProfile", "A versioned analyzer set is required");
+        || !new HashSet<>(profile.analyzers()).equals(SUPPORTED_ANALYZERS)) {
+      throw ApiException.invalid(
+          "analysisProfile", "The complete analysis-profile/1.0 analyzer set is required");
     }
   }
 

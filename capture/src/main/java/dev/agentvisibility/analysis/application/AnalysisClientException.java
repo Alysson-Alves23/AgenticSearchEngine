@@ -1,4 +1,4 @@
-package dev.agentvisibility.analysis.infrastructure;
+package dev.agentvisibility.analysis.application;
 
 public class AnalysisClientException extends RuntimeException {
   public enum Kind {

@@ -1,0 +1,457 @@
+package dev.agentvisibility.workflow.infrastructure;
+
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchDetail;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchItem;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchSummary;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisContextReference;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisJobState;
+import dev.agentvisibility.probe.application.ProbeRepository.Submission;
+import dev.agentvisibility.workflow.application.ExecutionOrchestrationRepository;
+import dev.agentvisibility.workflow.domain.ExecutionState;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+public class JdbcExecutionOrchestrationRepository
+    implements ExecutionOrchestrationRepository {
+  private final JdbcTemplate jdbc;
+
+  public JdbcExecutionOrchestrationRepository(JdbcTemplate jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  @Override
+  public Optional<ExecutionWork> nextReady() {
+    return jdbc.query(
+            """
+            SELECT id, status, configuration, logical_samples,
+                   analysis_context_id, analysis_context_sha256,
+                   analysis_batch_id, orchestration_attempts
+            FROM app.executions
+            WHERE status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+              AND orchestration_available_at <= clock_timestamp()
+            ORDER BY orchestration_available_at, updated_at, created_at, id
+            LIMIT 1
+            """,
+            this::executionWork)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  public Optional<CaptureWorkItem> nextPlannedItem(UUID executionId) {
+    return jdbc.query(
+            """
+            SELECT id, execution_id, query_revision_id,
+                   target_snapshot, protocol_variant_snapshot
+            FROM app.execution_items
+            WHERE execution_id = ?
+              AND status = 'PLANNED'
+              AND capture_job_id IS NULL
+            ORDER BY created_at, id
+            LIMIT 1
+            """,
+            this::captureWorkItem,
+            executionId)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
+  @Transactional
+  public void startCapturing(UUID executionId, AnalysisContextReference context) {
+    int changed =
+        jdbc.update(
+            """
+            UPDATE app.executions
+            SET status = 'CAPTURING',
+                analysis_context_id = ?,
+                analysis_context_sha256 = ?,
+                queued_at = COALESCE(queued_at, clock_timestamp()),
+                started_at = COALESCE(started_at, clock_timestamp()),
+                orchestration_attempts = 0,
+                orchestration_available_at = clock_timestamp(),
+                last_orchestration_error_code = NULL,
+                updated_at = clock_timestamp()
+            WHERE id = ?
+              AND status IN ('CREATED', 'QUEUED', 'CAPTURING')
+              AND (
+                analysis_context_id IS NULL
+                OR (
+                  analysis_context_id = ?
+                  AND analysis_context_sha256 = ?
+                )
+              )
+            """,
+            context.contextId(),
+            context.contextSha256(),
+            executionId,
+            context.contextId(),
+            context.contextSha256());
+    requireChanged(changed, "Execution context could not be bound");
+  }
+
+  @Override
+  @Transactional
+  public void attachCapture(UUID executionId, UUID itemId, Submission submission) {
+    if (submission.jobIds().size() != 1) {
+      throw new IllegalArgumentException("One Capture job is required per execution item");
+    }
+    UUID jobId = submission.jobIds().getFirst();
+    int changed =
+        jdbc.update(
+            """
+            UPDATE app.execution_items
+            SET status = 'QUEUED',
+                capture_request_id = ?,
+                capture_job_id = ?,
+                started_at = COALESCE(started_at, clock_timestamp())
+            WHERE id = ? AND execution_id = ?
+              AND (
+                capture_request_id IS NULL
+                OR (capture_request_id = ? AND capture_job_id = ?)
+              )
+            """,
+            submission.id(),
+            jobId,
+            itemId,
+            executionId,
+            submission.id(),
+            jobId);
+    requireChanged(changed, "Execution item Capture identity conflicts");
+    touch(executionId);
+  }
+
+  @Override
+  @Transactional
+  public CaptureProgress refreshCapture(UUID executionId) {
+    jdbc.update(
+        """
+        UPDATE app.execution_items item
+        SET status = CASE job.state
+          WHEN 'RUNNING' THEN 'CAPTURING'
+          ELSE 'QUEUED'
+        END
+        FROM public.probe_jobs job
+        WHERE item.execution_id = ?
+          AND item.capture_job_id = job.id
+          AND item.selected_run_id IS NULL
+          AND job.state IN ('PENDING', 'RETRY_WAIT', 'RUNNING')
+        """,
+        executionId);
+    jdbc.update(
+        """
+        UPDATE app.execution_items item
+        SET status = 'CAPTURED',
+            capture_run_id = selected.id,
+            selected_run_id = selected.id,
+            finished_at = COALESCE(item.finished_at, clock_timestamp())
+        FROM public.probe_jobs job
+        JOIN LATERAL (
+          SELECT run.id
+          FROM public.probe_runs run
+          WHERE run.job_id = job.id
+          ORDER BY run.attempt_number DESC, run.created_at DESC, run.id DESC
+          LIMIT 1
+        ) selected ON true
+        WHERE item.execution_id = ?
+          AND item.capture_job_id = job.id
+          AND item.selected_run_id IS NULL
+          AND job.state IN ('COMPLETED', 'FAILED', 'CANCELLED')
+        """,
+        executionId);
+    jdbc.update(
+        """
+        UPDATE app.execution_items item
+        SET status = 'FAILED',
+            failure = jsonb_build_object('code', 'CAPTURE_TERMINAL_WITHOUT_RUN'),
+            finished_at = COALESCE(item.finished_at, clock_timestamp())
+        FROM public.probe_jobs job
+        WHERE item.execution_id = ?
+          AND item.capture_job_id = job.id
+          AND item.selected_run_id IS NULL
+          AND job.state IN ('COMPLETED', 'FAILED', 'CANCELLED')
+          AND NOT EXISTS (
+            SELECT 1 FROM public.probe_runs run WHERE run.job_id = job.id
+          )
+        """,
+        executionId);
+
+    CaptureProgress progress = captureProgress(executionId);
+    jdbc.update(
+        """
+        UPDATE app.executions
+        SET capture_queued = ?, capture_running = ?,
+            capture_succeeded = ?, capture_failed = ?,
+            orchestration_attempts = 0,
+            orchestration_available_at = clock_timestamp(),
+            last_orchestration_error_code = NULL,
+            updated_at = clock_timestamp()
+        WHERE id = ? AND status = 'CAPTURING'
+        """,
+        progress.queued(),
+        progress.running(),
+        progress.succeeded(),
+        progress.failed(),
+        executionId);
+    return progress;
+  }
+
+  @Override
+  @Transactional
+  public void bindAnalysisBatch(UUID executionId, AnalysisBatchSummary batch) {
+    int changed =
+        jdbc.update(
+            """
+            UPDATE app.executions
+            SET status = 'ANALYZING', analysis_batch_id = ?,
+                analysis_pending = logical_samples,
+                orchestration_attempts = 0,
+                orchestration_available_at = clock_timestamp(),
+                last_orchestration_error_code = NULL,
+                updated_at = clock_timestamp()
+            WHERE id = ? AND status IN ('CAPTURING', 'ANALYZING')
+              AND (analysis_batch_id IS NULL OR analysis_batch_id = ?)
+            """,
+            batch.analysisBatchId(),
+            executionId,
+            batch.analysisBatchId());
+    requireChanged(changed, "Execution analysis batch conflicts");
+    jdbc.update(
+        """
+        UPDATE app.execution_items
+        SET status = 'ANALYZING', analysis_state = 'PENDING'
+        WHERE execution_id = ? AND selected_run_id IS NOT NULL
+          AND analysis_state = 'PENDING'
+        """,
+        executionId);
+  }
+
+  @Override
+  @Transactional
+  public void applyAnalysisBatch(UUID executionId, AnalysisBatchDetail batch) {
+    List<UUID> expected =
+        jdbc.queryForList(
+            """
+            SELECT selected_run_id
+            FROM app.execution_items
+            WHERE execution_id = ? AND selected_run_id IS NOT NULL
+            ORDER BY created_at, id
+            """,
+            UUID.class,
+            executionId);
+    List<AnalysisBatchItem> items = batch.items();
+    if (items == null
+        || expected.size() != items.size()
+        || expected.size() != batch.totalItems()
+        || !new HashSet<>(expected).equals(
+            items.stream().map(AnalysisBatchItem::runId).collect(java.util.stream.Collectors.toSet()))) {
+      throw new IllegalArgumentException("Analysis batch Runs differ from the execution snapshot");
+    }
+    for (AnalysisBatchItem item : items) {
+      String analysisState = analysisState(item.status());
+      String itemStatus = itemStatus(item.status());
+      if (item.status() == AnalysisJobState.SUCCEEDED
+          && item.consolidatedAnalysisId() == null) {
+        throw new IllegalArgumentException("Succeeded analysis item has no consolidated result");
+      }
+      int changed =
+          jdbc.update(
+              """
+              UPDATE app.execution_items
+              SET status = ?, analysis_state = ?, consolidated_analysis_id = ?,
+                  finished_at = CASE
+                    WHEN ? IN ('COMPLETED', 'FAILED')
+                    THEN COALESCE(finished_at, clock_timestamp())
+                    ELSE finished_at
+                  END
+              WHERE execution_id = ? AND selected_run_id = ?
+              """,
+              itemStatus,
+              analysisState,
+              item.consolidatedAnalysisId(),
+              itemStatus,
+              executionId,
+              item.runId());
+      requireChanged(changed, "Analysis item does not belong to execution");
+    }
+
+    AnalysisCounts counts = analysisCounts(executionId);
+    boolean terminal =
+        batch.status() == AnalysisJobState.SUCCEEDED
+            || batch.status() == AnalysisJobState.FAILED;
+    jdbc.update(
+        """
+        UPDATE app.executions
+        SET status = ?, analysis_pending = ?, analysis_running = ?,
+            analysis_succeeded = ?, analysis_failed = ?,
+            orchestration_attempts = 0,
+            orchestration_available_at = clock_timestamp(),
+            last_orchestration_error_code = NULL,
+            updated_at = clock_timestamp()
+        WHERE id = ? AND status = 'ANALYZING' AND analysis_batch_id = ?
+        """,
+        terminal ? "FINALIZING" : "ANALYZING",
+        counts.pending(),
+        counts.running(),
+        counts.succeeded(),
+        counts.failed(),
+        executionId,
+        batch.analysisBatchId());
+  }
+
+  @Override
+  public void defer(UUID executionId, String errorCode, Duration delay) {
+    jdbc.update(
+        """
+        UPDATE app.executions
+        SET orchestration_attempts = orchestration_attempts + 1,
+            orchestration_available_at = clock_timestamp() + (? * interval '1 millisecond'),
+            last_orchestration_error_code = ?, updated_at = clock_timestamp()
+        WHERE id = ?
+          AND status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+        """,
+        delay.toMillis(),
+        errorCode,
+        executionId);
+  }
+
+  @Override
+  public void fail(UUID executionId, String errorCode) {
+    jdbc.update(
+        """
+        UPDATE app.executions
+        SET status = 'FAILED', last_orchestration_error_code = ?,
+            finished_at = COALESCE(finished_at, clock_timestamp()),
+            updated_at = clock_timestamp()
+        WHERE id = ?
+          AND status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+        """,
+        errorCode,
+        executionId);
+  }
+
+  private CaptureProgress captureProgress(UUID executionId) {
+    int[] counts =
+        jdbc.queryForObject(
+            """
+            SELECT
+              count(*) FILTER (
+                WHERE item.capture_job_id IS NULL
+                  OR job.state IN ('PENDING', 'RETRY_WAIT')
+              )::integer,
+              count(*) FILTER (WHERE job.state = 'RUNNING')::integer,
+              count(*) FILTER (WHERE job.state = 'COMPLETED')::integer,
+              count(*) FILTER (WHERE job.state IN ('FAILED', 'CANCELLED'))::integer,
+              count(*) FILTER (
+                WHERE item.status = 'FAILED' AND item.selected_run_id IS NULL
+              )::integer
+            FROM app.execution_items item
+            LEFT JOIN public.probe_jobs job ON job.id = item.capture_job_id
+            WHERE item.execution_id = ?
+            """,
+            (result, row) ->
+                new int[] {
+                  result.getInt(1),
+                  result.getInt(2),
+                  result.getInt(3),
+                  result.getInt(4),
+                  result.getInt(5)
+                },
+            executionId);
+    List<UUID> selected =
+        jdbc.queryForList(
+            """
+            SELECT selected_run_id
+            FROM app.execution_items
+            WHERE execution_id = ? AND selected_run_id IS NOT NULL
+            ORDER BY created_at, id
+            """,
+            UUID.class,
+            executionId);
+    return new CaptureProgress(
+        counts[0], counts[1], counts[2], counts[3], counts[4], selected);
+  }
+
+  private AnalysisCounts analysisCounts(UUID executionId) {
+    return jdbc.queryForObject(
+        """
+        SELECT
+          count(*) FILTER (WHERE analysis_state = 'PENDING')::integer,
+          count(*) FILTER (WHERE analysis_state = 'RUNNING')::integer,
+          count(*) FILTER (WHERE analysis_state = 'COMPLETED')::integer,
+          count(*) FILTER (WHERE analysis_state = 'FAILED')::integer
+        FROM app.execution_items WHERE execution_id = ?
+        """,
+        (result, row) ->
+            new AnalysisCounts(
+                result.getInt(1), result.getInt(2), result.getInt(3), result.getInt(4)),
+        executionId);
+  }
+
+  private void touch(UUID executionId) {
+    jdbc.update(
+        """
+        UPDATE app.executions
+        SET orchestration_attempts = 0,
+            orchestration_available_at = clock_timestamp(),
+            last_orchestration_error_code = NULL,
+            updated_at = clock_timestamp()
+        WHERE id = ?
+        """,
+        executionId);
+  }
+
+  private ExecutionWork executionWork(ResultSet result, int row) throws SQLException {
+    return new ExecutionWork(
+        result.getObject("id", UUID.class),
+        ExecutionState.valueOf(result.getString("status")),
+        result.getString("configuration"),
+        result.getInt("logical_samples"),
+        result.getObject("analysis_context_id", UUID.class),
+        result.getString("analysis_context_sha256"),
+        result.getObject("analysis_batch_id", UUID.class),
+        result.getInt("orchestration_attempts"));
+  }
+
+  private CaptureWorkItem captureWorkItem(ResultSet result, int row) throws SQLException {
+    return new CaptureWorkItem(
+        result.getObject("id", UUID.class),
+        result.getObject("execution_id", UUID.class),
+        result.getObject("query_revision_id", UUID.class),
+        result.getString("target_snapshot"),
+        result.getString("protocol_variant_snapshot"));
+  }
+
+  private static String analysisState(AnalysisJobState state) {
+    return switch (state) {
+      case PENDING, RETRYABLE_FAILED -> "PENDING";
+      case RUNNING -> "RUNNING";
+      case SUCCEEDED -> "COMPLETED";
+      case FAILED -> "FAILED";
+    };
+  }
+
+  private static String itemStatus(AnalysisJobState state) {
+    return switch (state) {
+      case PENDING, RETRYABLE_FAILED, RUNNING -> "ANALYZING";
+      case SUCCEEDED -> "COMPLETED";
+      case FAILED -> "FAILED";
+    };
+  }
+
+  private static void requireChanged(int changed, String message) {
+    if (changed != 1) throw new IllegalStateException(message);
+  }
+
+  private record AnalysisCounts(int pending, int running, int succeeded, int failed) {}
+}

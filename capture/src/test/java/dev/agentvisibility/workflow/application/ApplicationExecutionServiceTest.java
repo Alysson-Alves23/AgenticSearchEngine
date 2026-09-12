@@ -222,10 +222,35 @@ class ApplicationExecutionServiceTest {
             List.of(protocol1, protocol2, protocol3),
             100,
             new LocaleSnapshot("pt-BR", "BR", "America/Sao_Paulo", null, null),
-            new AnalysisProfile("analysis-profile/1.0", List.of("entity_mention")));
+            new AnalysisProfile(
+                "analysis-profile/1.0",
+                List.of(
+                    "entity_mention",
+                    "recommendation",
+                    "perception",
+                    "ranking",
+                    "citation_attribution")));
     assertThatThrownBy(() -> service.create(userId, workspaceId, "too-large", tooLarge))
         .isInstanceOf(ApiException.class)
         .hasMessageContaining("1000 logical sample");
+  }
+
+  @Test
+  void rejectsAnAnalysisProfileThatCannotRunTheCompleteV1Pipeline() {
+    when(executions.existing(workspaceId, "incomplete-analysis")).thenReturn(Optional.empty());
+    var incomplete =
+        new ApplicationExecutionService.CreateRequest(
+            List.of(query1),
+            List.of(target1),
+            List.of(protocol1),
+            1,
+            new LocaleSnapshot("pt-BR", "BR", "America/Sao_Paulo", null, null),
+            new AnalysisProfile("analysis-profile/1.0", List.of("entity_mention")));
+
+    assertThatThrownBy(
+            () -> service.create(userId, workspaceId, "incomplete-analysis", incomplete))
+        .isInstanceOf(ApiException.class)
+        .hasMessageContaining("complete analysis-profile/1.0");
   }
 
   private ApplicationExecutionService.CreateRequest request(int repetitions) {
@@ -237,7 +262,12 @@ class ApplicationExecutionServiceTest {
         new LocaleSnapshot("pt-BR", "BR", "America/Sao_Paulo", "São Paulo", "SP"),
         new AnalysisProfile(
             "analysis-profile/1.0",
-            List.of("entity_mention", "recommendation", "perception", "ranking")));
+            List.of(
+                "entity_mention",
+                "recommendation",
+                "perception",
+                "ranking",
+                "citation_attribution")));
   }
 
   private WorkspaceRepository.WorkspaceQuery query(UUID id, String text) {

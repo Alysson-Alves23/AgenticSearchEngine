@@ -1,6 +1,7 @@
 package dev.agentvisibility.analysis.infrastructure;
 
 import dev.agentvisibility.analysis.application.AnalysisClient;
+import dev.agentvisibility.analysis.application.AnalysisClientException;
 import dev.agentvisibility.shared.Json;
 import java.io.IOException;
 import java.net.URI;

@@ -32,6 +32,7 @@ services:
       ANALYSIS_SERVICE_ENABLED: "true"
       ANALYSIS_SERVICE_URL: http://analysis-api:8090
       ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
+      EXECUTION_ORCHESTRATOR_ENABLED: "true"
     ports:
       - "127.0.0.1:${SERVER_PORT:-8085}:8085"
     depends_on:

@@ -14,6 +14,7 @@ import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisProfile;
 import dev.agentvisibility.analysis.application.AnalysisClient.CreateAnalysisBatchCommand;
 import dev.agentvisibility.analysis.application.AnalysisClient.CreateAnalysisContextCommand;
 import dev.agentvisibility.analysis.application.AnalysisClient.RetryAnalysisBatchCommand;
+import dev.agentvisibility.analysis.application.AnalysisClientException;
 import dev.agentvisibility.shared.Json;
 import java.io.IOException;
 import java.net.InetSocketAddress;

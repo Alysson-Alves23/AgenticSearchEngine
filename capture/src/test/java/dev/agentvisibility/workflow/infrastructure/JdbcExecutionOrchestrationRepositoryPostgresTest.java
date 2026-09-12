@@ -1,0 +1,352 @@
+package dev.agentvisibility.workflow.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchDetail;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchItem;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchSummary;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisJobState;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisProfile;
+import dev.agentvisibility.probe.application.ProbeRepository.Submission;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+class JdbcExecutionOrchestrationRepositoryPostgresTest {
+  private static final String HASH = "a".repeat(64);
+  private JdbcTemplate jdbc;
+  private JdbcExecutionOrchestrationRepository repository;
+
+  @BeforeEach
+  void connect() {
+    String databaseUrl = System.getenv("APPLICATION_TEST_DATABASE_URL");
+    Assumptions.assumeTrue(
+        databaseUrl != null && !databaseUrl.isBlank(),
+        "APPLICATION_TEST_DATABASE_URL is not configured");
+    jdbc = new JdbcTemplate(new DriverManagerDataSource(databaseUrl));
+    repository = new JdbcExecutionOrchestrationRepository(jdbc);
+  }
+
+  @Test
+  void reconcilesRetriesIntoOneSelectedRunAndProjectsAnalysisProgress() {
+    Fixture fixture = fixture();
+    Submission submission =
+        new Submission(fixture.requestId(), HASH, List.of(fixture.jobId()));
+
+    repository.attachCapture(fixture.executionId(), fixture.itemId(), submission);
+    var queued = repository.refreshCapture(fixture.executionId());
+    assertThat(queued.queued()).isEqualTo(1);
+    assertThat(queued.selectedRunIds()).isEmpty();
+
+    UUID failedRun = captureRun(fixture, 1, "NETWORK_ERROR");
+    UUID successfulRun = captureRun(fixture, 2, "RESPONSE");
+    jdbc.update(
+        "UPDATE public.probe_jobs SET state = 'COMPLETED', attempt_number = 2 WHERE id = ?",
+        fixture.jobId());
+
+    var captured = repository.refreshCapture(fixture.executionId());
+    assertThat(captured.readyForAnalysis(1)).isTrue();
+    assertThat(captured.succeeded()).isEqualTo(1);
+    assertThat(captured.selectedRunIds()).containsExactly(successfulRun).doesNotContain(failedRun);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT selected_run_id FROM app.execution_items WHERE id = ?",
+                UUID.class,
+                fixture.itemId()))
+        .isEqualTo(successfulRun);
+
+    UUID batchId = UUID.randomUUID();
+    String externalId = "execution:" + fixture.executionId() + ":analysis-v1";
+    repository.bindAnalysisBatch(
+        fixture.executionId(),
+        new AnalysisBatchSummary(
+            batchId,
+            externalId,
+            AnalysisJobState.PENDING,
+            1,
+            0,
+            0,
+            Instant.now(),
+            null,
+            null));
+    UUID consolidatedId = UUID.randomUUID();
+    AnalysisBatchItem item =
+        new AnalysisBatchItem(
+            UUID.randomUUID(),
+            successfulRun,
+            AnalysisJobState.SUCCEEDED,
+            1,
+            3,
+            Instant.now(),
+            null,
+            null,
+            consolidatedId,
+            Instant.now(),
+            Instant.now(),
+            Instant.now());
+    repository.applyAnalysisBatch(
+        fixture.executionId(),
+        new AnalysisBatchDetail(
+            batchId,
+            externalId,
+            AnalysisJobState.SUCCEEDED,
+            1,
+            1,
+            0,
+            Instant.now(),
+            Instant.now(),
+            Instant.now(),
+            fixture.contextId(),
+            "b".repeat(64),
+            new AnalysisProfile(
+                "analysis-profile/1.0",
+                List.of(
+                    "citation_attribution",
+                    "entity_mention",
+                    "perception",
+                    "ranking",
+                    "recommendation")),
+            "c".repeat(64),
+            List.of(item)));
+
+    assertThat(
+            jdbc.queryForMap(
+                """
+                SELECT status, capture_succeeded, capture_failed,
+                       analysis_pending, analysis_running,
+                       analysis_succeeded, analysis_failed
+                FROM app.executions WHERE id = ?
+                """,
+                fixture.executionId()))
+        .containsEntry("status", "FINALIZING")
+        .containsEntry("capture_succeeded", 1)
+        .containsEntry("capture_failed", 0)
+        .containsEntry("analysis_pending", 0)
+        .containsEntry("analysis_running", 0)
+        .containsEntry("analysis_succeeded", 1)
+        .containsEntry("analysis_failed", 0);
+    assertThat(
+            jdbc.queryForMap(
+                """
+                SELECT status, analysis_state, consolidated_analysis_id
+                FROM app.execution_items WHERE id = ?
+                """,
+                fixture.itemId()))
+        .containsEntry("status", "COMPLETED")
+        .containsEntry("analysis_state", "COMPLETED")
+        .containsEntry("consolidated_analysis_id", consolidatedId);
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE app.executions SET analysis_batch_id = ? WHERE id = ?",
+                    UUID.randomUUID(),
+                    fixture.executionId()))
+        .hasMessageContaining("Execution configuration is immutable");
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE app.execution_items SET selected_run_id = ? WHERE id = ?",
+                    failedRun,
+                    fixture.itemId()))
+        .hasMessageContaining("Execution item identity is immutable");
+  }
+
+  private Fixture fixture() {
+    UUID userId = UUID.randomUUID();
+    UUID organizationId = UUID.randomUUID();
+    UUID workspaceId = UUID.randomUUID();
+    UUID queryId = UUID.randomUUID();
+    UUID queryRevisionId = UUID.randomUUID();
+    UUID workspaceQueryId = UUID.randomUUID();
+    UUID targetId = UUID.randomUUID();
+    UUID protocolId = UUID.randomUUID();
+    UUID executionId = UUID.randomUUID();
+    UUID itemId = UUID.randomUUID();
+    UUID requestId = UUID.randomUUID();
+    UUID jobId = UUID.randomUUID();
+    UUID contextId = UUID.randomUUID();
+    String suffix = executionId.toString();
+
+    jdbc.update(
+        "INSERT INTO public.models(provider_id, surface_id, id, web_search_supported)"
+            + " VALUES ('gemini', 'generate-content', ?, true) ON CONFLICT DO NOTHING",
+        "orchestration-model");
+    jdbc.update("INSERT INTO public.queries(id) VALUES (?)", queryId);
+    jdbc.update(
+        "INSERT INTO public.query_revisions(id, query_id, revision, query_text) VALUES (?, ?, 1, 'query')",
+        queryRevisionId,
+        queryId);
+    jdbc.update(
+        "INSERT INTO app.users(id, email, normalized_email, password_hash, display_name)"
+            + " VALUES (?, ?, ?, ?, 'Owner')",
+        userId,
+        suffix + "@example.test",
+        suffix + "@example.test",
+        "password-hash-value-" + suffix);
+    jdbc.update(
+        "INSERT INTO app.organizations(id, name, slug, created_by_user_id) VALUES (?, 'Org', ?, ?)",
+        organizationId,
+        "org-" + suffix,
+        userId);
+    jdbc.update(
+        "INSERT INTO app.organization_memberships(organization_id, user_id, role) VALUES (?, ?, 'OWNER')",
+        organizationId,
+        userId);
+    jdbc.update(
+        "INSERT INTO app.workspaces(id, organization_id, name, slug, created_by_user_id)"
+            + " VALUES (?, ?, 'Workspace', ?, ?)",
+        workspaceId,
+        organizationId,
+        "workspace-" + suffix,
+        userId);
+    jdbc.update(
+        "INSERT INTO app.workspace_queries(id, workspace_id, query_id) VALUES (?, ?, ?)",
+        workspaceQueryId,
+        workspaceId,
+        queryId);
+    jdbc.update(
+        """
+        INSERT INTO app.workspace_targets(
+          id, workspace_id, provider_id, surface_id, model_id,
+          credential_profile_id
+        ) VALUES (?, ?, 'gemini', 'generate-content', 'orchestration-model', 'gemini')
+        """,
+        targetId,
+        workspaceId);
+    jdbc.update(
+        """
+        INSERT INTO app.workspace_protocol_variants(
+          id, workspace_id, protocol_key, version, web_search, max_output_tokens
+        ) VALUES (?, ?, 'organic', '1.0', 'AUTO', 512)
+        """,
+        protocolId,
+        workspaceId);
+    jdbc.update(
+        """
+        INSERT INTO app.executions(
+          id, organization_id, workspace_id, created_by_user_id,
+          idempotency_key, request_sha256, status, configuration,
+          canonical_configuration, configuration_sha256, repetitions,
+          logical_samples, locale, analysis_profile,
+          analysis_context_id, analysis_context_sha256
+        ) VALUES (?, ?, ?, ?, ?, ?, 'CAPTURING', '{}'::jsonb, '{}', ?, 1, 1,
+                  '{}'::jsonb, '{}'::jsonb, ?, ?)
+        """,
+        executionId,
+        organizationId,
+        workspaceId,
+        userId,
+        "execution-" + suffix,
+        HASH,
+        HASH,
+        contextId,
+        "b".repeat(64));
+    jdbc.update(
+        """
+        INSERT INTO app.execution_items(
+          id, organization_id, workspace_id, execution_id,
+          workspace_query_id, query_revision_id, target_id,
+          protocol_variant_id, repetition_index, status,
+          target_snapshot, protocol_variant_snapshot
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'PLANNED', '{}'::jsonb, '{}'::jsonb)
+        """,
+        itemId,
+        organizationId,
+        workspaceId,
+        executionId,
+        workspaceQueryId,
+        queryRevisionId,
+        targetId,
+        protocolId);
+    jdbc.update(
+        """
+        INSERT INTO public.probe_requests(
+          id, idempotency_key, content_sha256, query_revision_id, specification
+        ) VALUES (?, ?, ?, ?, '{}'::jsonb)
+        """,
+        requestId,
+        "capture-" + suffix,
+        HASH,
+        queryRevisionId);
+    jdbc.update(
+        """
+        INSERT INTO public.probe_jobs(
+          id, request_id, target_index, replicate_index,
+          provider_id, surface_id, model_id, credential_profile_id,
+          snapshot, state, max_attempts, timeout_seconds
+        ) VALUES (?, ?, 0, 1, 'gemini', 'generate-content',
+                  'orchestration-model', 'gemini', '{}'::jsonb, 'PENDING', 3, 30)
+        """,
+        jobId,
+        requestId);
+    return new Fixture(
+        executionId,
+        itemId,
+        requestId,
+        jobId,
+        queryRevisionId,
+        contextId);
+  }
+
+  private UUID captureRun(Fixture fixture, int attempt, String outcome) {
+    UUID artifactId = UUID.randomUUID();
+    UUID runId = UUID.randomUUID();
+    UUID reservationToken = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO public.probe_artifacts(
+          id, job_id, attempt_number, kind, body, byte_length,
+          content_type, headers, sha256, sanitization_version,
+          sanitized, hash_scope
+        ) VALUES (?, ?, ?, 'REQUEST', ?::bytea, 0, 'application/json',
+                  '{}'::jsonb, ?, '1.0', true, 'SANITIZED_BODY')
+        """,
+        artifactId,
+        fixture.jobId(),
+        attempt,
+        new byte[0],
+        HASH);
+    jdbc.update(
+        """
+        INSERT INTO public.execution_attempts(
+          job_id, attempt_number, reservation_token, request_artifact_id,
+          started_at, adapter_version, engine_version, runtime_build, endpoint
+        ) VALUES (?, ?, ?, ?, clock_timestamp(), '1.0', '1.0', 'test', 'https://example.test')
+        """,
+        fixture.jobId(),
+        attempt,
+        reservationToken,
+        artifactId);
+    jdbc.update(
+        """
+        INSERT INTO public.probe_runs(
+          id, job_id, request_id, attempt_number, outcome,
+          started_at, finished_at, request_artifact_id,
+          record, canonical_record, record_sha256
+        ) VALUES (?, ?, ?, ?, ?, clock_timestamp(), clock_timestamp(), ?,
+                  '{}'::jsonb, '{}', ?)
+        """,
+        runId,
+        fixture.jobId(),
+        fixture.requestId(),
+        attempt,
+        outcome,
+        artifactId,
+        HASH);
+    return runId;
+  }
+
+  private record Fixture(
+      UUID executionId,
+      UUID itemId,
+      UUID requestId,
+      UUID jobId,
+      UUID queryRevisionId,
+      UUID contextId) {}
+}

@@ -52,8 +52,8 @@ public class JdbcApplicationExecutionRepository implements ApplicationExecutionR
           id, organization_id, workspace_id, created_by_user_id,
           idempotency_key, request_sha256, status, configuration,
           canonical_configuration, configuration_sha256, repetitions,
-          logical_samples, locale, analysis_profile, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'CREATED', ?::jsonb, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?)
+          logical_samples, locale, analysis_profile, created_at, capture_queued
+        ) VALUES (?, ?, ?, ?, ?, ?, 'CREATED', ?::jsonb, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?)
         """,
         value.id(),
         value.organizationId(),
@@ -68,7 +68,8 @@ public class JdbcApplicationExecutionRepository implements ApplicationExecutionR
         value.logicalSamples(),
         value.localeJson(),
         value.analysisProfileJson(),
-        Timestamp.from(value.createdAt()));
+        Timestamp.from(value.createdAt()),
+        value.logicalSamples());
     for (NewExecutionItem item : value.items()) {
       jdbc.update(
           """

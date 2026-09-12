@@ -161,6 +161,24 @@ Retry somente para HTTP 408, 429 e 5xx, com jitter exponencial e `Retry-After` c
 
 Timeout ou conexão perdida podem ocorrer depois do recebimento pelo provider. Não há retry automático nesses casos. Lease abandonada com tentativa preparada gera run `INTERRUPTED`, com resultado incerto, sem inventar resposta, HTTP status ou duração monotônica. Reserva abandonada antes da preparação retorna à fila sem inventar tentativa. Token antigo não pode finalizar um job recuperado.
 
+## Orquestração de Product Execution
+
+O worker de aplicação deriva toda etapa de estado persistido. Ele cria um
+`AnalysisContext` pela API privada a partir do snapshot imutável da Execution,
+submete exatamente um `ProbeRequest` idempotente por `ExecutionItem`, acompanha
+os retries internos do mesmo `probe_job` e escolhe somente a Run da tentativa
+terminal mais recente. Tentativas anteriores continuam auditáveis, mas não
+viram samples adicionais.
+
+Quando todas as samples possuem `selected_run_id`, o worker envia exatamente
+esses IDs em um batch idempotente ao Analysis e projeta os estados dos itens e
+os IDs consolidados de volta em `app.execution_items`. Os contadores da
+Execution são recalculados das tabelas reais; não existe progresso sintético em
+memória. Falhas transitórias da fronteira interna usam backoff persistido, e um
+restart retoma qualquer Execution em `CREATED`, `QUEUED`, `CAPTURING` ou
+`ANALYZING`. O estado `FINALIZING` fica deliberadamente reservado para o PBI de
+metric snapshots.
+
 Artifacts guardam bytes em `bytea`; a serialização original é preservada quando não há sanitização. Credenciais configuradas, Bearer tokens e campos sensíveis estruturados são removidos; headers persistidos usam allowlist. Conteúdo alterado é marcado. SHA-256 cobre exatamente os bytes armazenados; `hash_scope` distingue `CAPTURED_BODY` de `SANITIZED_BODY`. O sanitizador não é um classificador geral de dados pessoais ou segredos arbitrários desconhecidos.
 
 Runs preservam snapshots, referências, modelos solicitado/reportado, usage observado e versões. `canonical_record` usa JSON com chaves ordenadas recursivamente (`sorted-json/1.0`), UTF-8, sem whitespace; não é uma alegação de RFC 8785. `record_sha256` é calculado sobre esse texto exato. Para reproduzir um build local use `CAPTURE_RUNTIME_BUILD` com o SHA/identificador do build; default `local-0.1.0` é explicitamente não rastreável a um commit.
