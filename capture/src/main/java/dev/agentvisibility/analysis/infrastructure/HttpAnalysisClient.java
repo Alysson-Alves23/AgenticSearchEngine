@@ -41,6 +41,17 @@ public class HttpAnalysisClient implements AnalysisClient {
     return get("/internal/v1/analysis/health/ready", requestId, AnalysisHealth.class);
   }
 
+  @Override
+  public AnalysisContextReference createContext(
+      CreateAnalysisContextCommand command, String requestId) {
+    requireCommand(command, "command");
+    return post(
+        "/internal/v1/analysis/contexts",
+        command,
+        requestId,
+        AnalysisContextReference.class);
+  }
+
   HttpAnalysisClient(
       AnalysisServiceSettings settings, Json json, HttpClient client, Sleeper sleeper) {
     this.settings = settings;

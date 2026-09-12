@@ -91,6 +91,11 @@ errors, and the internal token is redacted from configuration diagnostics.
   more Run IDs, the complete v1 analysis profile, and bounded max attempts.
   Returns `202`.
 
+- `POST /contexts`: validates and content-addresses an immutable semantic
+  context containing the execution language and exact entity names, aliases,
+  and domains. Repeating the same document returns the existing context
+  reference. Returns `201`.
+
 - `GET /batches/{analysis_batch_id}`: returns batch counters and item-level
   state, attempts, controlled error summaries, and consolidated result IDs.
 
@@ -126,6 +131,7 @@ The complete paths are therefore:
 ```text
 GET /internal/v1/analysis/health/live
 GET /internal/v1/analysis/health/ready
+POST /internal/v1/analysis/contexts
 GET /internal/v1/analysis/metric-snapshots
 GET /internal/v1/analysis/metric-snapshots/{snapshot_id}
 GET /internal/v1/analysis/metric-snapshots/{snapshot_id}/runs

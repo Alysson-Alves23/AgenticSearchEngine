@@ -9,6 +9,8 @@ import java.util.UUID;
 public interface AnalysisClient {
   AnalysisHealth readiness(String requestId);
 
+  AnalysisContextReference createContext(CreateAnalysisContextCommand command, String requestId);
+
   AnalysisBatchSummary createBatch(CreateAnalysisBatchCommand command, String requestId);
 
   AnalysisBatchDetail getBatch(UUID batchId, String requestId);
@@ -18,6 +20,22 @@ public interface AnalysisClient {
 
   record AnalysisProfile(
       @JsonProperty("schema_version") String schemaVersion, List<String> analyzers) {}
+
+  record AnalysisContextEntity(
+      @JsonProperty("entity_id") UUID entityId,
+      @JsonProperty("canonical_name") String canonicalName,
+      List<String> aliases,
+      List<String> domains) {}
+
+  record CreateAnalysisContextCommand(
+      @JsonProperty("schema_version") String schemaVersion,
+      String language,
+      List<AnalysisContextEntity> entities) {}
+
+  record AnalysisContextReference(
+      @JsonProperty("context_id") UUID contextId,
+      @JsonProperty("schema_version") String schemaVersion,
+      @JsonProperty("context_sha256") String contextSha256) {}
 
   record CreateAnalysisBatchCommand(
       @JsonProperty("external_execution_id") String externalExecutionId,

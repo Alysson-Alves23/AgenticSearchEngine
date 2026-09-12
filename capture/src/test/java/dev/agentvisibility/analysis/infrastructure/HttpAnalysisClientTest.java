@@ -8,9 +8,11 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisBatchDetail;
+import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisContextEntity;
 import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisJobState;
 import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisProfile;
 import dev.agentvisibility.analysis.application.AnalysisClient.CreateAnalysisBatchCommand;
+import dev.agentvisibility.analysis.application.AnalysisClient.CreateAnalysisContextCommand;
 import dev.agentvisibility.analysis.application.AnalysisClient.RetryAnalysisBatchCommand;
 import dev.agentvisibility.shared.Json;
 import java.io.IOException;
@@ -100,6 +102,43 @@ class HttpAnalysisClientTest {
 
     assertThat(health.status()).isEqualTo("ok");
     assertThat(requestId).hasValue("request-ready-71");
+  }
+
+  @Test
+  void createsImmutableAnalysisContextThroughTheTypedBoundary() {
+    AtomicReference<String> body = new AtomicReference<>();
+    server.createContext(
+        "/internal/v1/analysis/contexts",
+        exchange -> {
+          body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+          reply(
+              exchange,
+              201,
+              "{\"context_id\":\"%s\",\"schema_version\":\"analysis-context/1.0\",\"context_sha256\":\"%s\"}"
+                  .formatted(CONTEXT_ID, "b".repeat(64)));
+        });
+    var command =
+        new CreateAnalysisContextCommand(
+            "analysis-context/1.0",
+            "pt-BR",
+            List.of(
+                new AnalysisContextEntity(
+                    UUID.fromString("50000000-0000-0000-0000-000000000081"),
+                    "ALLEAD",
+                    List.of("Allead Engine"),
+                    List.of("allead.com.br"))));
+
+    var context = client(1).createContext(command, "request-context-81");
+
+    assertThat(context.contextId()).isEqualTo(CONTEXT_ID);
+    assertThat(context.contextSha256()).isEqualTo("b".repeat(64));
+    var request = json.tree(body.get());
+    assertThat(request.path("schema_version").asText()).isEqualTo("analysis-context/1.0");
+    assertThat(request.path("language").asText()).isEqualTo("pt-BR");
+    assertThat(request.path("entities").get(0).path("canonical_name").asText())
+        .isEqualTo("ALLEAD");
+    assertThat(request.path("entities").get(0).path("aliases").get(0).asText())
+        .isEqualTo("Allead Engine");
   }
 
   @Test

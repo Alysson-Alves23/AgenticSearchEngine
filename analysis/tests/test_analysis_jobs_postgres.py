@@ -270,8 +270,7 @@ class _ProfilePipeline:
 
 
 def test_postgres_command_api_is_idempotent_and_retry_preserves_source() -> None:
-    batches, contexts, _ = _repositories()
-    reference = _context(contexts)
+    batches, _, _ = _repositories()
     external_execution_id = f"analysis-api-{uuid4()}"
     retry_execution_id = f"analysis-api-retry-{uuid4()}"
     token = "postgres-command-token"
@@ -282,14 +281,6 @@ def test_postgres_command_api_is_idempotent_and_retry_preserves_source() -> None
         ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
         ANALYSIS_DATABASE_POOL_MAX_SIZE=2,
     )
-    payload = {
-        "external_execution_id": external_execution_id,
-        "analysis_context_id": str(reference.context_id),
-        "analysis_context_sha256": reference.context_sha256,
-        "run_ids": [str(RUN_1)],
-        "analysis_profile": AnalysisPipelineProfile().model_dump(mode="json"),
-        "max_attempts": 1,
-    }
     headers = {"Authorization": f"Bearer {token}"}
 
     with TestClient(
@@ -298,6 +289,36 @@ def test_postgres_command_api_is_idempotent_and_retry_preserves_source() -> None
             analysis_batch_commands=service,
         )
     ) as client:
+        context_payload = {
+            "schema_version": "analysis-context/1.0",
+            "language": "pt-BR",
+            "entities": [
+                {
+                    "entity_id": str(uuid4()),
+                    "canonical_name": "HubSpot",
+                    "aliases": ["HubSpot CRM"],
+                    "domains": ["hubspot.com"],
+                }
+            ],
+        }
+        context = client.post(
+            "/internal/v1/analysis/contexts",
+            json=context_payload,
+            headers=headers,
+        )
+        repeated_context = client.post(
+            "/internal/v1/analysis/contexts",
+            json=context_payload,
+            headers=headers,
+        )
+        payload = {
+            "external_execution_id": external_execution_id,
+            "analysis_context_id": context.json()["context_id"],
+            "analysis_context_sha256": context.json()["context_sha256"],
+            "run_ids": [str(RUN_1)],
+            "analysis_profile": AnalysisPipelineProfile().model_dump(mode="json"),
+            "max_attempts": 1,
+        }
         first = client.post(
             "/internal/v1/analysis/batches",
             json=payload,
@@ -336,6 +357,9 @@ def test_postgres_command_api_is_idempotent_and_retry_preserves_source() -> None
             headers=headers,
         )
 
+    assert context.status_code == 201
+    assert repeated_context.status_code == 201
+    assert repeated_context.json() == context.json()
     assert first.status_code == 202
     assert repeated.status_code == 202
     assert repeated.json()["analysis_batch_id"] == first.json()["analysis_batch_id"]

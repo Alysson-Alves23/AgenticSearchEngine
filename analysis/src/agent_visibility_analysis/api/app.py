@@ -20,6 +20,13 @@ from agent_visibility_analysis.api.command_router import (
     router as command_router,
 )
 from agent_visibility_analysis.api.config import ApiSettings
+from agent_visibility_analysis.api.context_command_router import (
+    AnalysisContextCommands,
+    UnavailableAnalysisContextCommands,
+)
+from agent_visibility_analysis.api.context_command_router import (
+    router as context_command_router,
+)
 from agent_visibility_analysis.api.database import Database, build_database
 from agent_visibility_analysis.api.dependencies import get_database
 from agent_visibility_analysis.api.entity_router import router as entity_router
@@ -66,6 +73,9 @@ from agent_visibility_analysis.jobs.runtime import (
     AnalysisRuntimeConfigurationError,
     build_analysis_runtime,
 )
+from agent_visibility_analysis.probe_analysis.context_repository import (
+    AnalysisContextRepository,
+)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -80,6 +90,7 @@ def create_app(
     entity_service: EntityQueryService | None = None,
     evidence_query_service: EvidenceQueryService | None = None,
     analysis_batch_commands: AnalysisBatchCommands | None = None,
+    analysis_context_commands: AnalysisContextCommands | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
@@ -114,6 +125,17 @@ def create_app(
             )
     else:
         resolved_analysis_batch_commands = analysis_batch_commands
+    resolved_analysis_context_commands: AnalysisContextCommands
+    if analysis_context_commands is not None:
+        resolved_analysis_context_commands = analysis_context_commands
+    elif resolved_settings.database_url_value() is not None:
+        resolved_analysis_context_commands = AnalysisContextRepository(
+            resolved_database.connection
+        )
+    else:
+        resolved_analysis_context_commands = UnavailableAnalysisContextCommands(
+            "ANALYSIS_DATABASE_URL is not configured"
+        )
     logger = configure_logging()
 
     @asynccontextmanager
@@ -137,6 +159,9 @@ def create_app(
     application.state.evidence_query_service = resolved_evidence_query_service
     application.state.analysis_runtime = analysis_runtime
     application.state.analysis_batch_commands = resolved_analysis_batch_commands
+    application.state.analysis_context_commands = (
+        resolved_analysis_context_commands
+    )
     application.state.logger = logger
 
     application.add_exception_handler(ApiError, handle_api_error)
@@ -227,6 +252,7 @@ def create_app(
     application.include_router(entity_router, dependencies=internal_auth)
     application.include_router(evidence_router, dependencies=internal_auth)
     application.include_router(command_router)
+    application.include_router(context_command_router)
 
     return application
 
