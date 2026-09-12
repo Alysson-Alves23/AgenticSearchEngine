@@ -29,10 +29,15 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-capture_local}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANALYSIS_SERVICE_ENABLED: "true"
+      ANALYSIS_SERVICE_URL: http://analysis-api:8090
+      ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
     ports:
       - "127.0.0.1:${SERVER_PORT:-8085}:8085"
     depends_on:
       postgres:
+        condition: service_healthy
+      analysis-api:
         condition: service_healthy
   analysis-migrate:
     profiles: [app, analysis]

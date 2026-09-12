@@ -61,3 +61,12 @@ capture:
   credentials:
     default: ${OPENAI_API_KEY:}
     gemini: ${GEMINI_API_KEY:}
+analysis:
+  service:
+    enabled: ${ANALYSIS_SERVICE_ENABLED:false}
+    url: ${ANALYSIS_SERVICE_URL:http://127.0.0.1:8090}
+    internal-token: ${ANALYSIS_INTERNAL_TOKEN:}
+    connect-timeout: ${ANALYSIS_SERVICE_CONNECT_TIMEOUT:3s}
+    request-timeout: ${ANALYSIS_SERVICE_REQUEST_TIMEOUT:15s}
+    get-max-attempts: ${ANALYSIS_SERVICE_GET_MAX_ATTEMPTS:3}
+    get-retry-backoff: ${ANALYSIS_SERVICE_GET_RETRY_BACKOFF:200ms}

@@ -64,6 +64,21 @@ Clients may send `X-Request-ID` using 1 to 128 characters from
 header is absent or invalid, it generates a UUID and returns it in the
 response. Error bodies include the request ID too.
 
+The Java client is configured independently from Capture provider settings:
+
+```text
+ANALYSIS_SERVICE_ENABLED=true
+ANALYSIS_SERVICE_URL=http://analysis-api:8090
+ANALYSIS_INTERNAL_TOKEN=<shared internal credential>
+```
+
+Its DTOs model the command API explicitly. It retries transient network,
+timeout, `408`, `425`, `429`, and `5xx` failures only for `GET` requests.
+Command `POST` requests are not retried implicitly; orchestration may safely
+repeat them with the same stable `external_execution_id` because the Python
+command is idempotent. Response bodies are never included in Java transport
+errors, and the internal token is redacted from configuration diagnostics.
+
 ## Endpoint catalog
 
 - `GET /health/live`: process liveness; does not require a database query.

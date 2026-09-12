@@ -1,0 +1,83 @@
+package dev.agentvisibility.analysis.application;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/** Typed boundary from the Java application to the private Python analysis service. */
+public interface AnalysisClient {
+  AnalysisHealth readiness(String requestId);
+
+  AnalysisBatchSummary createBatch(CreateAnalysisBatchCommand command, String requestId);
+
+  AnalysisBatchDetail getBatch(UUID batchId, String requestId);
+
+  AnalysisBatchSummary retryBatch(
+      UUID batchId, RetryAnalysisBatchCommand command, String requestId);
+
+  record AnalysisProfile(
+      @JsonProperty("schema_version") String schemaVersion, List<String> analyzers) {}
+
+  record CreateAnalysisBatchCommand(
+      @JsonProperty("external_execution_id") String externalExecutionId,
+      @JsonProperty("analysis_context_id") UUID analysisContextId,
+      @JsonProperty("analysis_context_sha256") String analysisContextSha256,
+      @JsonProperty("run_ids") List<UUID> runIds,
+      @JsonProperty("analysis_profile") AnalysisProfile analysisProfile,
+      @JsonProperty("max_attempts") int maxAttempts) {}
+
+  record RetryAnalysisBatchCommand(
+      @JsonProperty("external_execution_id") String externalExecutionId) {}
+
+  enum AnalysisJobState {
+    PENDING,
+    RUNNING,
+    SUCCEEDED,
+    RETRYABLE_FAILED,
+    FAILED
+  }
+
+  record AnalysisHealth(String status) {}
+
+  record AnalysisBatchSummary(
+      @JsonProperty("analysis_batch_id") UUID analysisBatchId,
+      @JsonProperty("external_execution_id") String externalExecutionId,
+      AnalysisJobState status,
+      @JsonProperty("total_items") int totalItems,
+      @JsonProperty("succeeded_items") int succeededItems,
+      @JsonProperty("failed_items") int failedItems,
+      @JsonProperty("created_at") Instant createdAt,
+      @JsonProperty("started_at") Instant startedAt,
+      @JsonProperty("finished_at") Instant finishedAt) {}
+
+  record AnalysisBatchItem(
+      @JsonProperty("item_id") UUID itemId,
+      @JsonProperty("run_id") UUID runId,
+      AnalysisJobState status,
+      @JsonProperty("attempt_count") int attemptCount,
+      @JsonProperty("max_attempts") int maxAttempts,
+      @JsonProperty("available_at") Instant availableAt,
+      @JsonProperty("last_error_code") String lastErrorCode,
+      @JsonProperty("last_error_summary") String lastErrorSummary,
+      @JsonProperty("consolidated_analysis_id") UUID consolidatedAnalysisId,
+      @JsonProperty("started_at") Instant startedAt,
+      @JsonProperty("finished_at") Instant finishedAt,
+      @JsonProperty("updated_at") Instant updatedAt) {}
+
+  record AnalysisBatchDetail(
+      @JsonProperty("analysis_batch_id") UUID analysisBatchId,
+      @JsonProperty("external_execution_id") String externalExecutionId,
+      AnalysisJobState status,
+      @JsonProperty("total_items") int totalItems,
+      @JsonProperty("succeeded_items") int succeededItems,
+      @JsonProperty("failed_items") int failedItems,
+      @JsonProperty("created_at") Instant createdAt,
+      @JsonProperty("started_at") Instant startedAt,
+      @JsonProperty("finished_at") Instant finishedAt,
+      @JsonProperty("analysis_context_id") UUID analysisContextId,
+      @JsonProperty("analysis_context_sha256") String analysisContextSha256,
+      @JsonProperty("analysis_profile") AnalysisProfile analysisProfile,
+      @JsonProperty("resolved_profile_sha256") String resolvedProfileSha256,
+      List<AnalysisBatchItem> items) {}
+}
