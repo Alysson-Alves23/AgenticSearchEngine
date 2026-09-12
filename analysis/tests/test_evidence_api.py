@@ -31,7 +31,7 @@ from run_api_test_data import (
     RunFixture,
     run_fixture,
 )
-from test_api_foundation import FakeDatabase, settings
+from test_api_foundation import AUTH_HEADERS, FakeDatabase, settings
 from test_run_api import client_for_runs, repository_for_runs
 
 
@@ -284,7 +284,11 @@ def test_evidence_projection_enforces_explicit_scope_bound() -> None:
         evidence_query_service=evidence_query_service,
     )
 
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(
+        app,
+        raise_server_exceptions=False,
+        headers=AUTH_HEADERS,
+    ) as client:
         response = client.get(
             f"/internal/v1/analysis/metric-snapshots/{snapshot.id}/evidence"
         )
@@ -318,7 +322,6 @@ def test_evidence_library_rejects_non_literal_unicode_span() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
-
 
 
 

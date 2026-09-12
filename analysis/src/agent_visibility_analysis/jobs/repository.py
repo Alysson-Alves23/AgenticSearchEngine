@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
 import orjson
-from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from agent_visibility_analysis.jobs.model import (
@@ -16,6 +15,7 @@ from agent_visibility_analysis.jobs.model import (
     AnalysisItemClaim,
     AnalysisJobState,
 )
+from agent_visibility_analysis.persistence import ConnectionFactory
 from agent_visibility_analysis.probe_analysis.pipeline import (
     AnalysisContextReference,
     AnalysisPipelineProfile,
@@ -37,7 +37,7 @@ class AnalysisLeaseLostError(RuntimeError):
 class AnalysisBatchRepository:
     """Short-transaction coordination for durable analysis work."""
 
-    def __init__(self, connect: Callable[[], Connection]) -> None:
+    def __init__(self, connect: ConnectionFactory) -> None:
         self._connect = connect
 
     def create_batch(

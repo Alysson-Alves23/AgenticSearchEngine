@@ -5,13 +5,16 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
+import pytest
 from agent_visibility_analysis.jobs.model import (
     AnalysisBatch,
+    AnalysisBatchItem,
     AnalysisFailure,
     AnalysisItemClaim,
     AnalysisJobState,
 )
 from agent_visibility_analysis.jobs.worker import (
+    AnalysisBatchNotRetryableError,
     AnalysisBatchService,
     AnalysisBatchStore,
     AnalysisBatchWorker,
@@ -220,6 +223,85 @@ def test_batch_service_freezes_resolved_pipeline_profile() -> None:
     assert repository.created is not None
     assert repository.created["resolved_profile_sha256"] == PROFILE_SHA
     assert repository.created["max_attempts"] == 4
+
+
+class _RetryRepository(_Repository):
+    def __init__(self, source: AnalysisBatch, items: tuple[AnalysisBatchItem, ...]):
+        super().__init__(None)
+        self.source = source
+        self.items = items
+
+    def find_batch(self, batch_id: UUID) -> AnalysisBatch | None:
+        return self.source if batch_id == self.source.id else None
+
+    def list_items(self, batch_id: UUID) -> tuple[AnalysisBatchItem, ...]:
+        assert batch_id == self.source.id
+        return self.items
+
+
+def _item(run_id: UUID, state: AnalysisJobState) -> AnalysisBatchItem:
+    return AnalysisBatchItem(
+        id=uuid4(),
+        batch_id=BATCH_ID,
+        run_id=run_id,
+        state=state,
+        attempt_count=3 if state is AnalysisJobState.FAILED else 1,
+        max_attempts=3,
+        available_at=NOW,
+        consolidated_analysis_id=(
+            CONSOLIDATED_ID if state is AnalysisJobState.SUCCEEDED else None
+        ),
+        created_at=NOW,
+        finished_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def test_retry_creates_new_batch_only_for_terminally_failed_items() -> None:
+    failed_run = RUN_ID
+    succeeded_run = uuid4()
+    source = _batch(AnalysisJobState.FAILED).model_copy(
+        update={"total_items": 2, "succeeded_items": 1, "failed_items": 1}
+    )
+    repository = _RetryRepository(
+        source,
+        (
+            _item(failed_run, AnalysisJobState.FAILED),
+            _item(succeeded_run, AnalysisJobState.SUCCEEDED),
+        ),
+    )
+    service = AnalysisBatchService(
+        cast(AnalysisBatchStore, repository),
+        cast(AnalysisPipelineRunner, _Pipeline()),
+    )
+
+    retry = service.retry_batch(
+        batch_id=BATCH_ID,
+        idempotency_key="execution-1-retry-1",
+    )
+
+    assert retry.state is AnalysisJobState.PENDING
+    assert repository.created is not None
+    assert repository.created["run_ids"] == [failed_run]
+    assert repository.created["resolved_profile_sha256"] == PROFILE_SHA
+    assert repository.created["max_attempts"] == 3
+
+
+def test_retry_rejects_non_terminal_batch() -> None:
+    repository = _RetryRepository(
+        _batch(AnalysisJobState.RUNNING),
+        (_item(RUN_ID, AnalysisJobState.FAILED),),
+    )
+    service = AnalysisBatchService(
+        cast(AnalysisBatchStore, repository),
+        cast(AnalysisPipelineRunner, _Pipeline()),
+    )
+
+    with pytest.raises(AnalysisBatchNotRetryableError):
+        service.retry_batch(
+            batch_id=BATCH_ID,
+            idempotency_key="execution-1-retry-early",
+        )
 
 
 def test_worker_executes_pipeline_outside_claim_and_completes() -> None:

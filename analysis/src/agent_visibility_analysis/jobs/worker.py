@@ -12,8 +12,10 @@ from pydantic import BaseModel
 
 from agent_visibility_analysis.jobs.model import (
     AnalysisBatch,
+    AnalysisBatchItem,
     AnalysisFailure,
     AnalysisItemClaim,
+    AnalysisJobState,
 )
 from agent_visibility_analysis.jobs.repository import AnalysisLeaseLostError
 from agent_visibility_analysis.probe_analysis.gemini_transport import (
@@ -46,6 +48,10 @@ class AnalysisBatchStore(Protocol):
         resolved_profile_sha256: str,
         max_attempts: int = 3,
     ) -> AnalysisBatch: ...
+
+    def find_batch(self, batch_id: UUID) -> AnalysisBatch | None: ...
+
+    def list_items(self, batch_id: UUID) -> tuple[AnalysisBatchItem, ...]: ...
 
     def claim_next(
         self,
@@ -94,6 +100,14 @@ class AnalysisPipelineRunner(Protocol):
 
 class AnalysisFailureClassifier(Protocol):
     def classify(self, error: Exception) -> AnalysisFailure: ...
+
+
+class AnalysisBatchNotFoundError(LookupError):
+    """The requested durable batch does not exist."""
+
+
+class AnalysisBatchNotRetryableError(RuntimeError):
+    """A retry was requested before a batch reached terminal failure."""
 
 
 class DefaultAnalysisFailureClassifier:
@@ -211,6 +225,45 @@ class AnalysisBatchService:
             analysis_profile=analysis_profile,
             resolved_profile_sha256=self._pipeline.profile_sha256(analysis_profile),
             max_attempts=max_attempts,
+        )
+
+    def find_batch(self, batch_id: UUID) -> AnalysisBatch | None:
+        return self._repository.find_batch(batch_id)
+
+    def list_items(self, batch_id: UUID) -> tuple[AnalysisBatchItem, ...]:
+        return self._repository.list_items(batch_id)
+
+    def retry_batch(
+        self,
+        *,
+        batch_id: UUID,
+        idempotency_key: str,
+    ) -> AnalysisBatch:
+        source = self._repository.find_batch(batch_id)
+        if source is None:
+            raise AnalysisBatchNotFoundError(f"Analysis batch not found: {batch_id}")
+        if source.state is not AnalysisJobState.FAILED:
+            raise AnalysisBatchNotRetryableError(
+                "Only a terminally failed analysis batch can be retried"
+            )
+
+        failed_items = tuple(
+            item
+            for item in self._repository.list_items(batch_id)
+            if item.state is AnalysisJobState.FAILED
+        )
+        if not failed_items:
+            raise AnalysisBatchNotRetryableError(
+                "Analysis batch has no terminally failed items"
+            )
+
+        return self._repository.create_batch(
+            idempotency_key=idempotency_key,
+            run_ids=[item.run_id for item in failed_items],
+            context_reference=source.context_reference,
+            analysis_profile=source.analysis_profile,
+            resolved_profile_sha256=source.resolved_profile_sha256,
+            max_attempts=max(item.max_attempts for item in failed_items),
         )
 
 
@@ -385,6 +438,8 @@ class _LeaseHeartbeat:
 
 
 __all__ = [
+    "AnalysisBatchNotFoundError",
+    "AnalysisBatchNotRetryableError",
     "AnalysisBatchService",
     "AnalysisBatchWorker",
     "AnalysisFailureClassifier",

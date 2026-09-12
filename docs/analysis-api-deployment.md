@@ -116,7 +116,14 @@ $env:ANALYSIS_DATABASE_URL = `
   "postgresql://analysis_runtime:runtime-password@127.0.0.1:5435/agent_visibility"
 $env:ALLEAD_ENGINE_API_HOST = "127.0.0.1"
 $env:ALLEAD_ENGINE_API_PORT = "8090"
+$env:ANALYSIS_INTERNAL_TOKEN = "replace-with-a-random-service-token"
+$env:ANALYSIS_JUDGE_PROVIDER = "gemini"
+$env:ANALYSIS_JUDGE_MODEL = "your-enabled-gemini-model"
+$env:GEMINI_API_KEY = "your-provider-key"
 & .\analysis\.venv\Scripts\python.exe -m agent_visibility_analysis.api
+
+# In a second process with the same database/judge environment:
+& .\analysis\.venv\Scripts\python.exe -m agent_visibility_analysis.jobs
 ```
 
 The API uses a bounded PostgreSQL connection pool and closes it through the
@@ -136,6 +143,19 @@ FastAPI lifespan on graceful shutdown. Database acquisition uses
 - `ANALYSIS_DATABASE_POOL_MIN_SIZE`: minimum pool size.
 - `ANALYSIS_DATABASE_POOL_MAX_SIZE`: maximum pool size.
 - `ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS`: connection acquisition timeout.
+- `ANALYSIS_INTERNAL_TOKEN`: shared service token sent only by Java as a
+  `Bearer` credential; changing the process environment rotates it without a
+  rebuild.
+- `ANALYSIS_JUDGE_PROVIDER`: `gemini` or `ollama`.
+- `ANALYSIS_JUDGE_MODEL`: one explicit model used by all v1 semantic judges.
+- `ANALYSIS_JUDGE_TIMEOUT_SECONDS`: bounded provider timeout.
+- `ANALYSIS_GEMINI_ENDPOINT`: optional Gemini API endpoint override.
+- `ANALYSIS_OLLAMA_ENDPOINT`: optional local Ollama endpoint override.
+- `ANALYSIS_WORKER_ID`: stable operational worker identity.
+- `ANALYSIS_WORKER_LEASE_SECONDS`: item lease duration.
+- `ANALYSIS_WORKER_HEARTBEAT_SECONDS`: lease renewal interval, strictly below
+  the lease duration.
+- `ANALYSIS_WORKER_POLL_SECONDS`: idle polling interval.
 
 There is intentionally no `ALLEAD_ENGINE_CORS_ORIGINS` setting. Percent-encode
 reserved characters when credentials are embedded in a URL.

@@ -1,12 +1,12 @@
 # Internal Analysis Service API v1
 
-This document defines the private read-only HTTP contract exposed by the
-Python Analysis service.
+This document defines the private HTTP contract exposed by the Python
+Analysis service.
 
-The service reads explicitly selected, persisted analytical documents. It
-does not execute provider calls, normalize responses, run semantic analyzers,
-write analysis data, authenticate users, resolve organizations, or enforce
-product tenancy.
+The read surface projects explicitly selected persisted documents. The
+command surface creates and inspects durable batches consumed by a separate
+worker, which performs normalization and semantic analysis. The service does
+not authenticate users, resolve organizations, or enforce product tenancy.
 
 ## Ownership and topology
 
@@ -31,9 +31,10 @@ Java owns:
 - selecting which snapshot or run a caller may access;
 - composing product responses from this internal contract.
 
-There is no authentication or tenant boundary in the Python service. Keep it
-on a private network and allow only the Java service to reach it in deployed
-environments.
+There is no user authentication or tenant boundary in the Python service.
+Every non-health route requires the shared `ANALYSIS_INTERNAL_TOKEN` as a
+Bearer credential in addition to private networking. Only Java receives that
+token; it is never exposed to the browser.
 
 ## Base URLs and headers
 
@@ -55,7 +56,8 @@ From another Compose service, use:
 http://analysis-api:8090/internal/v1/analysis
 ```
 
-All endpoints are `GET`. The API does not require browser CORS.
+The API does not require browser CORS. Except for health probes, requests must
+include `Authorization: Bearer <ANALYSIS_INTERNAL_TOKEN>`.
 
 Clients may send `X-Request-ID` using 1 to 128 characters from
 `A-Z a-z 0-9 . _ : -`. The service returns the same valid value. If the
@@ -68,6 +70,18 @@ response. Error bodies include the request ID too.
 
 - `GET /health/ready`: database readiness. Returns `503` when the Analysis
   database cannot be checked.
+
+- `POST /batches`: idempotently creates a durable analysis batch. The body
+  carries `external_execution_id`, exact analysis-context ID/SHA-256, one or
+  more Run IDs, the complete v1 analysis profile, and bounded max attempts.
+  Returns `202`.
+
+- `GET /batches/{analysis_batch_id}`: returns batch counters and item-level
+  state, attempts, controlled error summaries, and consolidated result IDs.
+
+- `POST /batches/{analysis_batch_id}/retry`: creates a new idempotent batch
+  containing only terminally failed items from the source. The source batch is
+  never reopened or mutated. Returns `202`.
 
 - `GET /metric-snapshots?limit=25&cursor=...`: paginated history of metric
   snapshots. `limit` is from 1 to 100.
@@ -296,14 +310,20 @@ Errors use this stable shape:
 Current codes include:
 
 - `400 invalid_cursor`;
+- `401 invalid_internal_token`;
+- `404 analysis_batch_not_found`;
 - `404 metric_snapshot_not_found`;
 - `404 snapshot_run_not_found`;
 - `404 snapshot_entity_not_found`;
 - `413 evidence_scope_too_large`;
 - `422 request_validation_error`;
+- `409 analysis_batch_conflict`;
+- `422 analysis_batch_input_invalid`;
 - `500 read_model_integrity_error`;
 - `500 internal_error`;
 - `503 database_unavailable` from readiness.
+- `503 internal_auth_unconfigured`;
+- `503 analysis_runtime_unavailable`.
 
 The Java boundary should translate or compose these failures according to its
 public API policy while preserving the internal request ID for diagnostics.
@@ -320,6 +340,15 @@ Invoke-RestMethod http://127.0.0.1:8090/internal/v1/analysis/health/live
 Invoke-RestMethod http://127.0.0.1:8090/internal/v1/analysis/health/ready
 ```
 
+Use an Authorization header for all non-health calls:
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:ANALYSIS_INTERNAL_TOKEN" }
+Invoke-RestMethod `
+  http://127.0.0.1:8090/internal/v1/analysis/metric-snapshots `
+  -Headers $headers
+```
+
 The Analysis image is built from `analysis/Dockerfile` and runs as a
 non-root user. Schema changes run once in `analysis-migrate`; the API process
 does not run Alembic on startup.
@@ -332,6 +361,12 @@ The API process reads:
 - `ANALYSIS_DATABASE_POOL_MIN_SIZE`;
 - `ANALYSIS_DATABASE_POOL_MAX_SIZE`;
 - `ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS`.
+- `ANALYSIS_INTERNAL_TOKEN`;
+- `ANALYSIS_JUDGE_PROVIDER` (`gemini` or `ollama`);
+- `ANALYSIS_JUDGE_MODEL`;
+- `ANALYSIS_JUDGE_TIMEOUT_SECONDS`;
+- provider endpoint overrides and worker lease/poll settings documented in
+  `docs/analysis-api-deployment.md`.
 
 The migration process separately reads:
 
@@ -385,6 +420,7 @@ Java should introduce an internal `AnalysisClient` adapter whose base URL is
 configuration, not a hard-coded product route. It should:
 
 - call the internal paths above over the private network;
+- send `ANALYSIS_INTERNAL_TOKEN` as a Bearer credential without logging it;
 - pass the selected snapshot ID explicitly;
 - propagate or correlate `X-Request-ID`;
 - map internal error codes to public API errors;

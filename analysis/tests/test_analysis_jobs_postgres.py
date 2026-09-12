@@ -6,12 +6,15 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from agent_visibility_analysis.api.app import create_app
+from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.jobs.model import AnalysisJobState
 from agent_visibility_analysis.jobs.repository import (
     AnalysisBatchConflictError,
     AnalysisBatchRepository,
     AnalysisLeaseLostError,
 )
+from agent_visibility_analysis.jobs.worker import AnalysisBatchService
 from agent_visibility_analysis.normalization.model import NormalizationStatus
 from agent_visibility_analysis.probe_analysis.context_repository import (
     AnalysisContextRepository,
@@ -30,6 +33,7 @@ from agent_visibility_analysis.probe_analysis.pipeline import (
 from agent_visibility_analysis.probe_analysis.repository import (
     ProbeAnalysisRepository,
 )
+from fastapi.testclient import TestClient
 
 RUN_1 = UUID("10000000-0000-0000-0000-000000000061")
 RUN_2 = UUID("10000000-0000-0000-0000-000000000062")
@@ -258,3 +262,94 @@ def test_postgres_expired_lease_is_recovered_and_stale_worker_is_rejected() -> N
     assert terminal.id == batch.id
     assert terminal.state is AnalysisJobState.FAILED
     assert terminal.failed_items == 1
+
+
+class _ProfilePipeline:
+    def profile_sha256(self, profile: AnalysisPipelineProfile) -> str:
+        return PROFILE_SHA
+
+
+def test_postgres_command_api_is_idempotent_and_retry_preserves_source() -> None:
+    batches, contexts, _ = _repositories()
+    reference = _context(contexts)
+    external_execution_id = f"analysis-api-{uuid4()}"
+    retry_execution_id = f"analysis-api-retry-{uuid4()}"
+    token = "postgres-command-token"
+    service = AnalysisBatchService(batches, _ProfilePipeline())  # type: ignore[arg-type]
+    settings = ApiSettings(
+        ANALYSIS_DATABASE_URL=_database_url(),
+        ANALYSIS_INTERNAL_TOKEN=token,
+        ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
+        ANALYSIS_DATABASE_POOL_MAX_SIZE=2,
+    )
+    payload = {
+        "external_execution_id": external_execution_id,
+        "analysis_context_id": str(reference.context_id),
+        "analysis_context_sha256": reference.context_sha256,
+        "run_ids": [str(RUN_1)],
+        "analysis_profile": AnalysisPipelineProfile().model_dump(mode="json"),
+        "max_attempts": 1,
+    }
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with TestClient(
+        create_app(
+            settings=settings,
+            analysis_batch_commands=service,
+        )
+    ) as client:
+        first = client.post(
+            "/internal/v1/analysis/batches",
+            json=payload,
+            headers=headers,
+        )
+        repeated = client.post(
+            "/internal/v1/analysis/batches",
+            json=payload,
+            headers=headers,
+        )
+        batch_id = UUID(first.json()["analysis_batch_id"])
+        claim = batches.claim_next(
+            worker_id="command-api-test",
+            lease_seconds=60,
+            batch_id=batch_id,
+        )
+        assert claim is not None
+        batches.fail(
+            claim,
+            error_code="ANALYSIS_CONTRACT_ERROR",
+            error_summary="deterministic test failure",
+            retryable=False,
+        )
+        failed_detail = client.get(
+            f"/internal/v1/analysis/batches/{batch_id}",
+            headers=headers,
+        )
+        retry = client.post(
+            f"/internal/v1/analysis/batches/{batch_id}/retry",
+            json={"external_execution_id": retry_execution_id},
+            headers=headers,
+        )
+        repeated_retry = client.post(
+            f"/internal/v1/analysis/batches/{batch_id}/retry",
+            json={"external_execution_id": retry_execution_id},
+            headers=headers,
+        )
+
+    assert first.status_code == 202
+    assert repeated.status_code == 202
+    assert repeated.json()["analysis_batch_id"] == first.json()["analysis_batch_id"]
+    assert failed_detail.status_code == 200
+    assert failed_detail.json()["status"] == "FAILED"
+    assert failed_detail.json()["items"][0]["last_error_code"] == (
+        "ANALYSIS_CONTRACT_ERROR"
+    )
+    assert retry.status_code == 202
+    assert repeated_retry.status_code == 202
+    assert repeated_retry.json()["analysis_batch_id"] == retry.json()[
+        "analysis_batch_id"
+    ]
+    assert retry.json()["analysis_batch_id"] != str(batch_id)
+    source = batches.find_batch(batch_id)
+    assert source is not None
+    assert source.state is AnalysisJobState.FAILED

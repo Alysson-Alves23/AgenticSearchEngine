@@ -27,11 +27,15 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
 
     settings = ApiSettings(
         ANALYSIS_DATABASE_URL=first.database_url,
+        ANALYSIS_INTERNAL_TOKEN="postgres-e2e-token",
         ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
         ANALYSIS_DATABASE_POOL_MAX_SIZE=3,
     )
     prefix = f"/internal/v1/analysis/metric-snapshots/{first.snapshot_id}"
-    with TestClient(create_app(settings=settings)) as client:
+    with TestClient(
+        create_app(settings=settings),
+        headers={"Authorization": "Bearer postgres-e2e-token"},
+    ) as client:
         live = client.get("/internal/v1/analysis/health/live")
         ready = client.get("/internal/v1/analysis/health/ready")
         history = client.get("/internal/v1/analysis/metric-snapshots?limit=100")
@@ -74,4 +78,3 @@ def test_persisted_semantic_pipeline_is_served_end_to_end_over_http() -> None:
         "ranking_relation",
         "citation",
     }
-

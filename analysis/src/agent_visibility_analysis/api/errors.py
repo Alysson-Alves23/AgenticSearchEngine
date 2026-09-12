@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import cast
 
 from fastapi import Request
@@ -16,6 +16,7 @@ class ApiError(Exception):
     status_code: int
     code: str
     message: str
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 def error_response(
@@ -24,7 +25,9 @@ def error_response(
     code: str,
     message: str,
     request_id: str,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
+    response_headers = {"X-Request-ID": request_id, **(headers or {})}
     return JSONResponse(
         status_code=status_code,
         content={
@@ -34,7 +37,7 @@ def error_response(
                 "request_id": request_id,
             }
         },
-        headers={"X-Request-ID": request_id},
+        headers=response_headers,
     )
 
 
@@ -49,6 +52,7 @@ async def handle_api_error(request: Request, exc: Exception) -> JSONResponse:
         code=api_error.code,
         message=api_error.message,
         request_id=request_id(request),
+        headers=api_error.headers,
     )
 
 

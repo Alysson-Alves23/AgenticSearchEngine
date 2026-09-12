@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from uuid import UUID
 
 from agent_visibility_analysis.normalization.model import ProbeEvidence
-from psycopg import Connection
+from agent_visibility_analysis.persistence import ConnectionFactory
 
 
 class CaptureRunNotFoundError(LookupError):
@@ -14,7 +13,7 @@ class CaptureRunNotFoundError(LookupError):
 class CaptureEvidenceRepository:
     """Read-only translation from Capture rows to ProbeEvidence."""
 
-    def __init__(self, connect: Callable[[], Connection]) -> None:
+    def __init__(self, connect: ConnectionFactory) -> None:
         self._connect = connect
 
     def get(self, run_id: UUID) -> ProbeEvidence:

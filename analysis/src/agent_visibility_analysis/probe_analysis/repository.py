@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -8,9 +7,9 @@ from typing import Any, TypeAlias
 from uuid import UUID, uuid4
 
 import orjson
-from psycopg import Connection
 from psycopg.types.json import Jsonb
 
+from agent_visibility_analysis.persistence import ConnectionFactory
 from agent_visibility_analysis.probe_analysis.model import (
     CitationAttributionAnalysis,
     ConsolidatedProbeAnalysis,
@@ -127,7 +126,7 @@ class PersistedProbeAnalysis:
 class ProbeAnalysisRepository:
     """Append-only persistence for versioned semantic analysis documents."""
 
-    def __init__(self, connect: Callable[[], Connection]) -> None:
+    def __init__(self, connect: ConnectionFactory) -> None:
         self._connect = connect
 
     def save(

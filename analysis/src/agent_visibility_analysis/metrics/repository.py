@@ -1,18 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from agent_visibility_analysis.metrics.model import (
     MetricSnapshot,
     canonical_document_sha256,
 )
+from agent_visibility_analysis.persistence import ConnectionFactory
 
 
 @dataclass(frozen=True)
@@ -31,7 +30,7 @@ class PersistedMetricSnapshot:
 class MetricSnapshotRepository:
     """Append-only persistence for aggregate metric snapshots."""
 
-    def __init__(self, connect: Callable[[], Connection]) -> None:
+    def __init__(self, connect: ConnectionFactory) -> None:
         self._connect = connect
 
     def save(self, snapshot: MetricSnapshot) -> UUID:

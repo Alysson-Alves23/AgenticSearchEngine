@@ -8,6 +8,9 @@ from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from fastapi.testclient import TestClient
 
+INTERNAL_TOKEN = "internal-api-test-token"
+AUTH_HEADERS = {"Authorization": f"Bearer {INTERNAL_TOKEN}"}
+
 
 class FakeDatabase:
     def __init__(self, *, failure: Exception | None = None) -> None:
@@ -31,6 +34,7 @@ class FakeDatabase:
 def settings() -> ApiSettings:
     return ApiSettings(
         ANALYSIS_DATABASE_URL=None,
+        ANALYSIS_INTERNAL_TOKEN=INTERNAL_TOKEN,
     )
 
 
@@ -144,6 +148,17 @@ def test_invalid_request_id_is_replaced() -> None:
     assert response.headers["X-Request-ID"] != "invalid request id"
 
 
+def test_internal_read_routes_reject_missing_service_token() -> None:
+    with TestClient(
+        create_app(settings=settings(), database=FakeDatabase())
+    ) as client:
+        response = client.get("/internal/v1/analysis/metric-snapshots")
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.json()["error"]["code"] == "invalid_internal_token"
+
+
 
 
 def test_readiness_uses_real_postgres_when_configured() -> None:
@@ -152,6 +167,7 @@ def test_readiness_uses_real_postgres_when_configured() -> None:
         pytest.skip("ANALYSIS_TEST_DATABASE_URL is not configured")
     real_settings = ApiSettings(
         ANALYSIS_DATABASE_URL=database_url,
+        ANALYSIS_INTERNAL_TOKEN=INTERNAL_TOKEN,
         ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
         ANALYSIS_DATABASE_POOL_MAX_SIZE=2,
     )
@@ -161,4 +177,3 @@ def test_readiness_uses_real_postgres_when_configured() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
-

@@ -28,7 +28,7 @@ from api_test_data import (
     uuid_from_int,
 )
 from fastapi.testclient import TestClient
-from test_api_foundation import FakeDatabase, settings
+from test_api_foundation import AUTH_HEADERS, FakeDatabase, settings
 
 
 def client_for(repository: MemoryAnalysisReadRepository) -> TestClient:
@@ -39,6 +39,7 @@ def client_for(repository: MemoryAnalysisReadRepository) -> TestClient:
             snapshot_query_service=SnapshotQueryService(repository),
         ),
         raise_server_exceptions=False,
+        headers=AUTH_HEADERS,
     )
 
 
@@ -266,7 +267,6 @@ def test_reference_sha_is_literal_persisted_document_hash() -> None:
     )
 
     assert reference.document_sha256 == canonical_document_sha256(parsed)
-
 
 
 

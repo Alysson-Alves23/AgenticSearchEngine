@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -9,7 +8,7 @@ from uuid import UUID, uuid4
 
 import orjson
 from agent_visibility_analysis.normalization.model import NormalizedProbe
-from psycopg import Connection
+from agent_visibility_analysis.persistence import ConnectionFactory
 from psycopg.types.json import Jsonb
 
 
@@ -34,7 +33,7 @@ class PersistedNormalization:
 class NormalizationRepository:
     """Append-only persistence for versioned normalized probes."""
 
-    def __init__(self, connect: Callable[[], Connection]) -> None:
+    def __init__(self, connect: ConnectionFactory) -> None:
         self._connect = connect
 
     def save(self, normalized: NormalizedProbe) -> UUID:

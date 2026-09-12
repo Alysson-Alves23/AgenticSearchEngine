@@ -141,11 +141,15 @@ def test_run_api_reads_capture_normalization_and_atomic_sources_from_postgres() 
     snapshot_id = MetricSnapshotRepository(connect).save(snapshot)
     settings = ApiSettings(
         ANALYSIS_DATABASE_URL=dsn,
+        ANALYSIS_INTERNAL_TOKEN="postgres-read-token",
         ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
         ANALYSIS_DATABASE_POOL_MAX_SIZE=2,
     )
 
-    with TestClient(create_app(settings=settings)) as client:
+    with TestClient(
+        create_app(settings=settings),
+        headers={"Authorization": "Bearer postgres-read-token"},
+    ) as client:
         response = client.get(
             f"/internal/v1/analysis/metric-snapshots/{snapshot_id}/runs/{run_id}"
         )

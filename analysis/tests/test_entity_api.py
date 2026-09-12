@@ -20,7 +20,7 @@ from run_api_test_data import (
     SALESFORCE_ID,
     run_fixture,
 )
-from test_api_foundation import FakeDatabase, settings
+from test_api_foundation import AUTH_HEADERS, FakeDatabase, settings
 
 
 def _client(
@@ -36,6 +36,7 @@ def _client(
             run_query_service=run_query_service,
         ),
         raise_server_exceptions=False,
+        headers=AUTH_HEADERS,
     )
 
 
@@ -201,6 +202,5 @@ def test_entity_list_rejects_inconsistent_canonical_names() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
-
 
 

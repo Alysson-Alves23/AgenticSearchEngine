@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -8,9 +7,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import orjson
-from psycopg import Connection
 from psycopg.types.json import Jsonb
 
+from agent_visibility_analysis.persistence import ConnectionFactory
 from agent_visibility_analysis.probe_analysis.model import AnalysisContext
 
 
@@ -35,7 +34,7 @@ class PersistedAnalysisContext:
 class AnalysisContextRepository:
     """Append-only, content-addressed storage for semantic context."""
 
-    def __init__(self, connect: Callable[[], Connection]) -> None:
+    def __init__(self, connect: ConnectionFactory) -> None:
         self._connect = connect
 
     def save(self, context: AnalysisContext) -> PersistedAnalysisContext:

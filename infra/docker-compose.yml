@@ -62,6 +62,13 @@ services:
       ANALYSIS_DATABASE_POOL_MIN_SIZE: ${ANALYSIS_DATABASE_POOL_MIN_SIZE:-1}
       ANALYSIS_DATABASE_POOL_MAX_SIZE: ${ANALYSIS_DATABASE_POOL_MAX_SIZE:-10}
       ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS: ${ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS:-5}
+      ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
+      ANALYSIS_JUDGE_PROVIDER: ${ANALYSIS_JUDGE_PROVIDER:-gemini}
+      ANALYSIS_JUDGE_MODEL: ${ANALYSIS_JUDGE_MODEL:?Set ANALYSIS_JUDGE_MODEL}
+      ANALYSIS_JUDGE_TIMEOUT_SECONDS: ${ANALYSIS_JUDGE_TIMEOUT_SECONDS:-30}
+      ANALYSIS_GEMINI_ENDPOINT: ${ANALYSIS_GEMINI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/models}
+      ANALYSIS_OLLAMA_ENDPOINT: ${ANALYSIS_OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     # The Java public boundary reaches this service by the Compose DNS name,
     # never through a browser or the host port.
     expose:
@@ -81,6 +88,34 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 6
+    restart: unless-stopped
+  analysis-worker:
+    profiles: [app, analysis]
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    command: ["python", "-m", "agent_visibility_analysis.jobs"]
+    init: true
+    environment:
+      ANALYSIS_DATABASE_URL: postgresql://${ANALYSIS_RUNTIME_USER:-analysis_runtime}:${ANALYSIS_RUNTIME_PASSWORD:-analysis_runtime_local}@postgres:5432/${DB_NAME:-agent_visibility}
+      ANALYSIS_DATABASE_POOL_MIN_SIZE: ${ANALYSIS_WORKER_DATABASE_POOL_MIN_SIZE:-1}
+      ANALYSIS_DATABASE_POOL_MAX_SIZE: ${ANALYSIS_WORKER_DATABASE_POOL_MAX_SIZE:-5}
+      ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS: ${ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS:-5}
+      ANALYSIS_JUDGE_PROVIDER: ${ANALYSIS_JUDGE_PROVIDER:-gemini}
+      ANALYSIS_JUDGE_MODEL: ${ANALYSIS_JUDGE_MODEL:?Set ANALYSIS_JUDGE_MODEL}
+      ANALYSIS_JUDGE_TIMEOUT_SECONDS: ${ANALYSIS_JUDGE_TIMEOUT_SECONDS:-30}
+      ANALYSIS_GEMINI_ENDPOINT: ${ANALYSIS_GEMINI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/models}
+      ANALYSIS_OLLAMA_ENDPOINT: ${ANALYSIS_OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+      ANALYSIS_WORKER_ID: ${ANALYSIS_WORKER_ID:-analysis-worker-1}
+      ANALYSIS_WORKER_LEASE_SECONDS: ${ANALYSIS_WORKER_LEASE_SECONDS:-300}
+      ANALYSIS_WORKER_HEARTBEAT_SECONDS: ${ANALYSIS_WORKER_HEARTBEAT_SECONDS:-60}
+      ANALYSIS_WORKER_POLL_SECONDS: ${ANALYSIS_WORKER_POLL_SECONDS:-1}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      analysis-migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 volumes:
   postgres_data:

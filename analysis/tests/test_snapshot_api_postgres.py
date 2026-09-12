@@ -55,11 +55,15 @@ def test_snapshot_api_reads_exact_persisted_scope_from_postgres() -> None:
     snapshot_id = snapshot_repository.save(snapshot)
     settings = ApiSettings(
         ANALYSIS_DATABASE_URL=dsn,
+        ANALYSIS_INTERNAL_TOKEN="postgres-read-token",
         ANALYSIS_DATABASE_POOL_MIN_SIZE=0,
         ANALYSIS_DATABASE_POOL_MAX_SIZE=2,
     )
 
-    with TestClient(create_app(settings=settings)) as client:
+    with TestClient(
+        create_app(settings=settings),
+        headers={"Authorization": "Bearer postgres-read-token"},
+    ) as client:
         detail = client.get(f"/internal/v1/analysis/metric-snapshots/{snapshot_id}")
         history = client.get("/internal/v1/analysis/metric-snapshots?limit=100")
 
@@ -76,5 +80,4 @@ def test_snapshot_api_reads_exact_persisted_scope_from_postgres() -> None:
     assert str(snapshot_id) in {
         item["id"] for item in history.json()["items"]
     }
-
 

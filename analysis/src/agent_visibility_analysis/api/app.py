@@ -12,6 +12,13 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHttpException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from agent_visibility_analysis.api.command_router import (
+    AnalysisBatchCommands,
+    UnavailableAnalysisBatchCommands,
+)
+from agent_visibility_analysis.api.command_router import (
+    router as command_router,
+)
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.api.database import Database, build_database
 from agent_visibility_analysis.api.dependencies import get_database
@@ -38,6 +45,7 @@ from agent_visibility_analysis.api.evidence_query_service import (
     EvidenceScopeTooLargeError,
 )
 from agent_visibility_analysis.api.evidence_router import router as evidence_router
+from agent_visibility_analysis.api.internal_auth import require_internal_token
 from agent_visibility_analysis.api.logging import configure_logging
 from agent_visibility_analysis.api.models import HealthResponse
 from agent_visibility_analysis.api.pagination import InvalidCursorError
@@ -53,6 +61,11 @@ from agent_visibility_analysis.api.snapshot_query_service import (
     SnapshotQueryService,
 )
 from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
+from agent_visibility_analysis.jobs.runtime import (
+    AnalysisRuntime,
+    AnalysisRuntimeConfigurationError,
+    build_analysis_runtime,
+)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -66,6 +79,7 @@ def create_app(
     run_query_service: RunQueryService | None = None,
     entity_service: EntityQueryService | None = None,
     evidence_query_service: EvidenceQueryService | None = None,
+    analysis_batch_commands: AnalysisBatchCommands | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
@@ -85,6 +99,21 @@ def create_app(
         resolved_snapshot_query_service,
         resolved_run_query_service,
     )
+    analysis_runtime: AnalysisRuntime | None = None
+    resolved_analysis_batch_commands: AnalysisBatchCommands
+    if analysis_batch_commands is None:
+        try:
+            analysis_runtime = build_analysis_runtime(
+                resolved_settings,
+                resolved_database,
+            )
+            resolved_analysis_batch_commands = analysis_runtime.batch_service
+        except AnalysisRuntimeConfigurationError as error:
+            resolved_analysis_batch_commands = UnavailableAnalysisBatchCommands(
+                str(error)
+            )
+    else:
+        resolved_analysis_batch_commands = analysis_batch_commands
     logger = configure_logging()
 
     @asynccontextmanager
@@ -106,6 +135,8 @@ def create_app(
     application.state.run_query_service = resolved_run_query_service
     application.state.entity_service = resolved_entity_service
     application.state.evidence_query_service = resolved_evidence_query_service
+    application.state.analysis_runtime = analysis_runtime
+    application.state.analysis_batch_commands = resolved_analysis_batch_commands
     application.state.logger = logger
 
     application.add_exception_handler(ApiError, handle_api_error)
@@ -190,10 +221,12 @@ def create_app(
             ) from exc
         return HealthResponse()
 
-    application.include_router(snapshot_router)
-    application.include_router(run_router)
-    application.include_router(entity_router)
-    application.include_router(evidence_router)
+    internal_auth = [Depends(require_internal_token)]
+    application.include_router(snapshot_router, dependencies=internal_auth)
+    application.include_router(run_router, dependencies=internal_auth)
+    application.include_router(entity_router, dependencies=internal_auth)
+    application.include_router(evidence_router, dependencies=internal_auth)
+    application.include_router(command_router)
 
     return application
 

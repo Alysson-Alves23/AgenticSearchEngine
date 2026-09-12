@@ -27,7 +27,7 @@ from run_api_test_data import (
     RunFixture,
     run_fixture,
 )
-from test_api_foundation import FakeDatabase, settings
+from test_api_foundation import AUTH_HEADERS, FakeDatabase, settings
 
 
 def repository_for_runs(
@@ -63,6 +63,7 @@ def client_for_runs(
             run_query_service=run_query_service,
         ),
         raise_server_exceptions=False,
+        headers=AUTH_HEADERS,
     )
 
 
@@ -335,5 +336,4 @@ def test_missing_atomic_source_is_integrity_error() -> None:
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "read_model_integrity_error"
-
 

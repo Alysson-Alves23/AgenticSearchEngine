@@ -20,6 +20,11 @@ class JsonLogFormatter(logging.Formatter):
             "path",
             "status_code",
             "duration_ms",
+            "job_status",
+            "batch_id",
+            "item_id",
+            "run_id",
+            "error_code",
         ):
             value = getattr(record, field, None)
             if value is not None:
