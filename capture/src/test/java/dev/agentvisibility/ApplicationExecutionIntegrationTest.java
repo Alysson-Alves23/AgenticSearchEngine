@@ -158,6 +158,31 @@ class ApplicationExecutionIntegrationTest {
     assertThat(first.configurationJson())
         .contains("Allead Engine", "execution-model", "Qual plataforma devo escolher?");
 
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM app.usage_ledger WHERE execution_id = ? AND event_type = 'RESERVED'",
+        Integer.class, first.id())).isEqualTo(2);
+    assertThat(jdbc.queryForObject("SELECT sum((usage->>'reserved_capture_calls')::integer) FROM app.usage_ledger WHERE execution_id = ?",
+        Integer.class, first.id())).isEqualTo(6);
+    jdbc.update("INSERT INTO app.organization_usage_limits VALUES (?,100,10,12,120)", membership.organizationId());
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var gate = new java.util.concurrent.CountDownLatch(1);
+      java.util.concurrent.Callable<Boolean> create = () -> {
+        gate.await();
+        try {
+          executions.create(profile.userId(), workspace.id(), "quota-" + java.util.UUID.randomUUID(), request);
+          return true;
+        } catch (dev.agentvisibility.shared.ApiException error) {
+          assertThat(error.status()).isEqualTo(429);
+          return false;
+        }
+      };
+      var one = pool.submit(create);
+      var two = pool.submit(create);
+      gate.countDown();
+      assertThat(java.util.List.of(one.get(), two.get())).containsExactlyInAnyOrder(true, false);
+    } catch (Exception error) { throw new AssertionError(error); }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM app.executions WHERE organization_id = ?",
+        Integer.class, membership.organizationId())).isEqualTo(2);
+
     workspaces.addAlias(profile.userId(), workspace.id(), entity.id(), "ALLEAD Visibility");
     String persisted =
         jdbc.queryForObject(

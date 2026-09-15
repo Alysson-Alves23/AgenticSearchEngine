@@ -47,7 +47,8 @@ public class ExecuteJob {
     if (!transactions.begin(job, request)) return;
     String credential = settings.credential(job.credentialProfileId());
     TransportResult result;
-    if (credential == null || credential.isBlank())
+    boolean dispatched = credential != null && !credential.isBlank() && transactions.authorized(job);
+    if (!dispatched)
       result =
           new TransportResult(
               TransportResult.Outcome.INTERNAL_ERROR, null, null, Map.of(), Instant.now(), null);
@@ -67,7 +68,7 @@ public class ExecuteJob {
       if (metadata == null || !metadata.valid()) failure = "INVALID_PROVIDER_RESPONSE";
       else if (!metadata.completed()) failure = "PROVIDER_NOT_COMPLETED";
     } else failure = result.outcome().name();
-    var run = transactions.complete(job, result, safe, metadata, failure);
+    var run = transactions.complete(job, result, safe, metadata, failure, dispatched);
     if (run.isPresent()) {
       metrics.counter("capture.attempts", "outcome", result.outcome().name()).increment();
       if (result.elapsedMs() != null)

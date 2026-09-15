@@ -469,7 +469,7 @@ class CaptureIntegrationTest {
             1L);
     assertThat(
             transactions.complete(
-                job, result, sanitizer.sanitize(result.body(), result.headers()), null, null))
+                job, result, sanitizer.sanitize(result.body(), result.headers()), null, null, true))
         .isEmpty();
     assertThat(queries.runs(null, job.id(), null, 50, 0)).hasSize(1);
   }
@@ -511,7 +511,7 @@ class CaptureIntegrationTest {
             Instant.now(),
             2L);
     transactions.complete(
-        active, error, sanitizer.sanitize(error.body(), error.headers()), null, null);
+        active, error, sanitizer.sanitize(error.body(), error.headers()), null, null, true);
     assertThat(state(active.id())).isEqualTo("CANCELLED");
     assertThat(queries.runs(null, active.id(), null, 50, 0)).hasSize(1);
   }

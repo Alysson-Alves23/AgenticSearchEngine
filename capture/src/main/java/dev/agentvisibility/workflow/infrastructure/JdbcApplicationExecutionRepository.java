@@ -14,9 +14,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcApplicationExecutionRepository implements ApplicationExecutionRepository {
   private final JdbcTemplate jdbc;
+  private final dev.agentvisibility.usage.infrastructure.JdbcUsageLedger usage;
+  private final dev.agentvisibility.shared.CaptureSettings settings;
 
-  public JdbcApplicationExecutionRepository(JdbcTemplate jdbc) {
+  public JdbcApplicationExecutionRepository(JdbcTemplate jdbc, dev.agentvisibility.usage.infrastructure.JdbcUsageLedger usage, dev.agentvisibility.shared.CaptureSettings settings) {
     this.jdbc = jdbc;
+    this.usage = usage;
+    this.settings = settings;
   }
 
   @Override
@@ -92,6 +96,7 @@ public class JdbcApplicationExecutionRepository implements ApplicationExecutionR
           item.targetSnapshotJson(),
           item.protocolVariantSnapshotJson());
     }
+    usage.reserve(value, settings.maxAttempts());
     return existing(value.workspaceId(), value.idempotencyKey()).orElseThrow();
   }
 

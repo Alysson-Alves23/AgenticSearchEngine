@@ -1,5 +1,10 @@
 spring:
   application:
+  usage:
+    max-logical-samples: ${USAGE_MAX_LOGICAL_SAMPLES:100}
+    max-concurrent-executions: ${USAGE_MAX_CONCURRENT_EXECUTIONS:2}
+    daily-capture-calls: ${USAGE_DAILY_CAPTURE_CALLS:1000}
+    monthly-capture-calls: ${USAGE_MONTHLY_CAPTURE_CALLS:10000}
     name: agent-visibility-capture
   profiles:
     default: local
@@ -71,6 +76,11 @@ analysis:
     get-max-attempts: ${ANALYSIS_SERVICE_GET_MAX_ATTEMPTS:3}
     get-retry-backoff: ${ANALYSIS_SERVICE_GET_RETRY_BACKOFF:200ms}
 application:
+  usage:
+    max-logical-samples: ${USAGE_MAX_LOGICAL_SAMPLES:100}
+    max-concurrent-executions: ${USAGE_MAX_CONCURRENT_EXECUTIONS:2}
+    daily-capture-calls: ${USAGE_DAILY_CAPTURE_CALLS:1000}
+    monthly-capture-calls: ${USAGE_MONTHLY_CAPTURE_CALLS:10000}
   execution-orchestrator:
     enabled: ${EXECUTION_ORCHESTRATOR_ENABLED:false}
     poll-ms: ${EXECUTION_ORCHESTRATOR_POLL_MS:1000}

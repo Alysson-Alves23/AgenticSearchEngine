@@ -20,6 +20,7 @@ public class ExecutionTransactions {
   private final ArtifactSanitizer sanitizer;
   private final CaptureSettings settings;
   private final MeterRegistry metrics;
+  private final dev.agentvisibility.usage.application.CaptureUsage usage;
   private final CompletionPolicy completion = new CompletionPolicy();
 
   public ExecutionTransactions(
@@ -27,13 +28,16 @@ public class ExecutionTransactions {
       EvidenceWriter evidence,
       ArtifactSanitizer sanitizer,
       CaptureSettings settings,
-      MeterRegistry metrics) {
+      MeterRegistry metrics, dev.agentvisibility.usage.application.CaptureUsage usage) {
     this.repository = repository;
     this.evidence = evidence;
     this.sanitizer = sanitizer;
     this.settings = settings;
     this.metrics = metrics;
+    this.usage = usage;
   }
+
+  public boolean authorized(ReservedJob job) { return usage.authorized(job); }
 
   @Transactional
   public Optional<ReservedJob> reserve(String worker) {
@@ -70,7 +74,7 @@ public class ExecutionTransactions {
       TransportResult result,
       ArtifactSanitizer.Sanitized body,
       ResponseMetadata metadata,
-      String failureCode) {
+      String failureCode, boolean dispatched) {
     var owned = repository.lockOwned(job);
     if (owned.isEmpty()) return Optional.empty();
     var attempt = repository.attempt(job).orElseThrow();
@@ -85,6 +89,7 @@ public class ExecutionTransactions {
         completion.decide(
             result, success, owned.get().cancelRequested(), job.attemptNumber(), job.maxAttempts());
     repository.finish(job, decision.state().name(), decision.nextAttempt());
+    if (dispatched) usage.committed(job, run, metadata == null ? null : metadata.usageJson());
     afterCommit(
         () -> {
           metrics.counter("capture.job.transitions", "state", decision.state().name()).increment();

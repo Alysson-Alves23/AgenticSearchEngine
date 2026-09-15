@@ -132,3 +132,28 @@ IDNA, trailing dots, malformed URLs, exact/subdomain matching and deceptive suff
 plus frozen ownership and full URL preservation. Java result/client tests and focused
 verify passed; cross-tenant tests now include sources. Database/live/browser gates
 remain unverified.
+
+## Milestone 7: operational usage limits
+
+Organization-scoped capacity is reserved in the existing append-only usage ledger
+inside execution creation, with a PostgreSQL organization lock. Reservations cover
+maximum Capture attempts rather than assuming retries are free. Defaults: 100
+logical samples/execution, 2 concurrent executions, 1000 daily and 10000 monthly
+Capture attempts. Environment defaults may be overridden by the organization limit
+row. The existing hard ceiling of 1000 samples is not raised.
+
+The Capture dispatch gate verifies the reservation even before the orchestrator
+attaches the Capture job, using its stable request identity. Observed dispatches
+append idempotent COMMITTED events with provider usage when returned. A periodic
+reconciler releases only never-started attempts after terminal capture/execution;
+unknown started attempts retain capacity. Legacy in-flight executions receive
+conservative reservations on migration. No commercial billing or invented token
+usage is introduced. Daily/monthly windows are UTC accounting completion windows;
+outstanding reservations count in both, including across window boundaries.
+
+Validation: focused Java workflow/client tests and packaging passed; a dispatch
+unit test confirms missing reservation prevents provider transport. Added a real
+PostgreSQL integration assertion for reservation idempotency, concurrent budget
+contention and rollback. That gate is still BLOCKED by unavailable Docker/database.
+Unknown-dispatch reservations require operational reconciliation from evidence;
+no automatic refund is claimed for ambiguous paid work.
