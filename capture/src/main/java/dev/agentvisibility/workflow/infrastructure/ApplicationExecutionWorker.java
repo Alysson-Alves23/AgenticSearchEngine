@@ -27,7 +27,7 @@ public class ApplicationExecutionWorker {
         new ExecutionOrchestrationPolicy(
             settings.analysisMaxAttempts(),
             settings.initialRetryDelay(),
-            settings.maxRetryDelay());
+            settings.maxRetryDelay(), settings.maxAttempts(), settings.leaseDuration());
     try {
       for (int step = 0; step < settings.stepsPerPoll(); step++) {
         if (!orchestrator.advanceOne(policy)) break;

@@ -45,7 +45,7 @@ public class ApplicationExecutionOrchestrator {
   }
 
   public boolean advanceOne(ExecutionOrchestrationPolicy policy) {
-    var pending = executions.nextReady();
+    var pending = executions.nextReady(policy.leaseDuration());
     if (pending.isEmpty()) return false;
     ExecutionWork execution = pending.get();
     try {
@@ -56,24 +56,31 @@ public class ApplicationExecutionOrchestrator {
         default -> throw new IllegalStateException("Execution is not orchestratable");
       }
     } catch (AnalysisClientException failure) {
-      executions.defer(
-          execution.id(),
-          "ANALYSIS_" + failure.kind().name(),
-          policy.retryDelay(execution.orchestrationAttempts()));
+      boolean permanent = failure.kind() == AnalysisClientException.Kind.INVALID_RESPONSE
+          || (failure.status() != null && failure.status() >= 400 && failure.status() < 500
+              && failure.status() != 408 && failure.status() != 429);
+      retryOrFail(execution, policy, "ANALYSIS_" + failure.kind().name(), permanent);
     } catch (ApiException failure) {
-      executions.defer(
-          execution.id(),
-          "CAPTURE_PRECONDITION_UNAVAILABLE",
-          policy.retryDelay(execution.orchestrationAttempts()));
-    } catch (IllegalArgumentException failure) {
-      executions.fail(execution.id(), "ORCHESTRATION_CONTRACT_ERROR");
+      retryOrFail(execution, policy, "CAPTURE_PRECONDITION_UNAVAILABLE",
+          failure.status() < 500 && failure.status() != 408 && failure.status() != 429);
+    } catch (IllegalArgumentException | NullPointerException failure) {
+      executions.fail(execution.id(), execution.claimToken(), "ORCHESTRATION_CONTRACT_ERROR");
     } catch (RuntimeException failure) {
-      executions.defer(
-          execution.id(),
-          "ORCHESTRATION_TRANSIENT_ERROR",
-          policy.retryDelay(execution.orchestrationAttempts()));
+      retryOrFail(execution, policy, "ORCHESTRATION_TRANSIENT_ERROR", false);
+    } finally {
+      executions.release(execution.id(), execution.claimToken());
     }
     return true;
+  }
+
+  private void retryOrFail(ExecutionWork execution, ExecutionOrchestrationPolicy policy,
+      String code, boolean permanent) {
+    if (permanent || execution.orchestrationAttempts() + 1 >= policy.maxAttempts()) {
+      executions.fail(execution.id(), execution.claimToken(), code);
+    } else {
+      executions.defer(execution.id(), execution.claimToken(), code,
+          policy.retryDelay(execution.orchestrationAttempts()));
+    }
   }
 
   private void initialize(ExecutionWork execution) {
@@ -100,22 +107,22 @@ public class ApplicationExecutionOrchestrator {
     if (!CONTEXT_SCHEMA_VERSION.equals(context.schemaVersion())) {
       throw new IllegalArgumentException("Analysis context schema differs from request");
     }
-    executions.startCapturing(execution.id(), context);
+    executions.startCapturing(execution.id(), execution.claimToken(), context);
   }
 
   private void capture(ExecutionWork execution, ExecutionOrchestrationPolicy policy) {
-    var planned = executions.nextPlannedItem(execution.id());
+    var planned = executions.nextPlannedItem(execution.id(), execution.claimToken());
     if (planned.isPresent()) {
       CaptureWorkItem item = planned.get();
       Submission submission =
           probes.submit(captureKey(execution.id(), item.id()), specification(execution, item));
-      executions.attachCapture(execution.id(), item.id(), submission);
+      executions.attachCapture(execution.id(), execution.claimToken(), item.id(), submission);
       return;
     }
 
-    CaptureProgress progress = executions.refreshCapture(execution.id());
+    CaptureProgress progress = executions.refreshCapture(execution.id(), execution.claimToken());
     if (progress.terminalWithoutRun() > 0) {
-      executions.fail(execution.id(), "CAPTURE_TERMINAL_WITHOUT_RUN");
+      executions.fail(execution.id(), execution.claimToken(), "CAPTURE_TERMINAL_WITHOUT_RUN");
       return;
     }
     if (!progress.readyForAnalysis(execution.logicalSamples())) return;
@@ -141,7 +148,7 @@ public class ApplicationExecutionOrchestrator {
         || batch.totalItems() != execution.logicalSamples()) {
       throw new IllegalArgumentException("Analysis batch does not match execution");
     }
-    executions.bindAnalysisBatch(execution.id(), batch);
+    executions.bindAnalysisBatch(execution.id(), execution.claimToken(), batch);
   }
 
   private void analyze(ExecutionWork execution) {
@@ -156,7 +163,7 @@ public class ApplicationExecutionOrchestrator {
         || batch.totalItems() != execution.logicalSamples()) {
       throw new IllegalArgumentException("Analysis batch status differs from execution");
     }
-    executions.applyAnalysisBatch(execution.id(), batch);
+    executions.applyAnalysisBatch(execution.id(), execution.claimToken(), batch);
   }
 
   private ProbeSpecification specification(ExecutionWork execution, CaptureWorkItem item) {

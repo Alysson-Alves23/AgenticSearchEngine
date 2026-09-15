@@ -19,7 +19,7 @@ public interface ExecutionOrchestrationRepository {
       UUID analysisContextId,
       String analysisContextSha256,
       UUID analysisBatchId,
-      int orchestrationAttempts) {}
+      int orchestrationAttempts, UUID claimToken) {}
 
   record CaptureWorkItem(
       UUID id,
@@ -44,21 +44,23 @@ public interface ExecutionOrchestrationRepository {
     }
   }
 
-  Optional<ExecutionWork> nextReady();
+  Optional<ExecutionWork> nextReady(Duration leaseDuration);
 
-  Optional<CaptureWorkItem> nextPlannedItem(UUID executionId);
+  Optional<CaptureWorkItem> nextPlannedItem(UUID executionId, UUID claimToken);
 
-  void startCapturing(UUID executionId, AnalysisContextReference context);
+  void startCapturing(UUID executionId, UUID claimToken, AnalysisContextReference context);
 
-  void attachCapture(UUID executionId, UUID itemId, Submission submission);
+  void attachCapture(UUID executionId, UUID claimToken, UUID itemId, Submission submission);
 
-  CaptureProgress refreshCapture(UUID executionId);
+  CaptureProgress refreshCapture(UUID executionId, UUID claimToken);
 
-  void bindAnalysisBatch(UUID executionId, AnalysisBatchSummary batch);
+  void bindAnalysisBatch(UUID executionId, UUID claimToken, AnalysisBatchSummary batch);
 
-  void applyAnalysisBatch(UUID executionId, AnalysisBatchDetail batch);
+  void applyAnalysisBatch(UUID executionId, UUID claimToken, AnalysisBatchDetail batch);
 
-  void defer(UUID executionId, String errorCode, Duration delay);
+  void defer(UUID executionId, UUID claimToken, String errorCode, Duration delay);
 
-  void fail(UUID executionId, String errorCode);
+  void release(UUID executionId, UUID claimToken);
+
+  void fail(UUID executionId, UUID claimToken, String errorCode);
 }

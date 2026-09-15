@@ -30,25 +30,33 @@ public class JdbcExecutionOrchestrationRepository
   }
 
   @Override
-  public Optional<ExecutionWork> nextReady() {
+  public Optional<ExecutionWork> nextReady(Duration leaseDuration) {
     return jdbc.query(
             """
-            SELECT id, status, configuration, logical_samples,
-                   analysis_context_id, analysis_context_sha256,
-                   analysis_batch_id, orchestration_attempts
-            FROM app.executions
-            WHERE status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
-              AND orchestration_available_at <= clock_timestamp()
-            ORDER BY orchestration_available_at, updated_at, created_at, id
-            LIMIT 1
+            WITH candidate AS (
+              SELECT id FROM app.executions
+              WHERE status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+                AND orchestration_available_at <= clock_timestamp()
+                AND (orchestration_claim_expires_at IS NULL
+                     OR orchestration_claim_expires_at <= clock_timestamp())
+              ORDER BY orchestration_available_at, updated_at, created_at, id
+              FOR UPDATE SKIP LOCKED LIMIT 1
+            )
+            UPDATE app.executions e
+            SET orchestration_claim_token = ?,
+                orchestration_claim_expires_at = clock_timestamp() + (? * interval '1 millisecond')
+            FROM candidate c WHERE e.id = c.id
+            RETURNING e.*
             """,
-            this::executionWork)
+            this::executionWork, UUID.randomUUID(), leaseDuration.toMillis())
         .stream()
         .findFirst();
   }
 
   @Override
-  public Optional<CaptureWorkItem> nextPlannedItem(UUID executionId) {
+  @Transactional
+  public Optional<CaptureWorkItem> nextPlannedItem(UUID executionId, UUID claimToken) {
+    requireClaim(executionId, claimToken);
     return jdbc.query(
             """
             SELECT id, execution_id, query_revision_id,
@@ -68,7 +76,8 @@ public class JdbcExecutionOrchestrationRepository
 
   @Override
   @Transactional
-  public void startCapturing(UUID executionId, AnalysisContextReference context) {
+  public void startCapturing(UUID executionId, UUID claimToken, AnalysisContextReference context) {
+    requireClaim(executionId, claimToken);
     int changed =
         jdbc.update(
             """
@@ -102,7 +111,8 @@ public class JdbcExecutionOrchestrationRepository
 
   @Override
   @Transactional
-  public void attachCapture(UUID executionId, UUID itemId, Submission submission) {
+  public void attachCapture(UUID executionId, UUID claimToken, UUID itemId, Submission submission) {
+    requireClaim(executionId, claimToken);
     if (submission.jobIds().size() != 1) {
       throw new IllegalArgumentException("One Capture job is required per execution item");
     }
@@ -133,7 +143,8 @@ public class JdbcExecutionOrchestrationRepository
 
   @Override
   @Transactional
-  public CaptureProgress refreshCapture(UUID executionId) {
+  public CaptureProgress refreshCapture(UUID executionId, UUID claimToken) {
+    requireClaim(executionId, claimToken);
     jdbc.update(
         """
         UPDATE app.execution_items item
@@ -159,7 +170,7 @@ public class JdbcExecutionOrchestrationRepository
         JOIN LATERAL (
           SELECT run.id
           FROM public.probe_runs run
-          WHERE run.job_id = job.id
+          WHERE run.job_id = job.id AND run.attempt_number = job.attempt_number
           ORDER BY run.attempt_number DESC, run.created_at DESC, run.id DESC
           LIMIT 1
         ) selected ON true
@@ -182,6 +193,7 @@ public class JdbcExecutionOrchestrationRepository
           AND job.state IN ('COMPLETED', 'FAILED', 'CANCELLED')
           AND NOT EXISTS (
             SELECT 1 FROM public.probe_runs run WHERE run.job_id = job.id
+              AND run.attempt_number = job.attempt_number
           )
         """,
         executionId);
@@ -192,9 +204,7 @@ public class JdbcExecutionOrchestrationRepository
         UPDATE app.executions
         SET capture_queued = ?, capture_running = ?,
             capture_succeeded = ?, capture_failed = ?,
-            orchestration_attempts = 0,
             orchestration_available_at = clock_timestamp(),
-            last_orchestration_error_code = NULL,
             updated_at = clock_timestamp()
         WHERE id = ? AND status = 'CAPTURING'
         """,
@@ -208,7 +218,8 @@ public class JdbcExecutionOrchestrationRepository
 
   @Override
   @Transactional
-  public void bindAnalysisBatch(UUID executionId, AnalysisBatchSummary batch) {
+  public void bindAnalysisBatch(UUID executionId, UUID claimToken, AnalysisBatchSummary batch) {
+    requireClaim(executionId, claimToken);
     int changed =
         jdbc.update(
             """
@@ -238,7 +249,8 @@ public class JdbcExecutionOrchestrationRepository
 
   @Override
   @Transactional
-  public void applyAnalysisBatch(UUID executionId, AnalysisBatchDetail batch) {
+  public void applyAnalysisBatch(UUID executionId, UUID claimToken, AnalysisBatchDetail batch) {
+    requireClaim(executionId, claimToken);
     List<UUID> expected =
         jdbc.queryForList(
             """
@@ -310,7 +322,9 @@ public class JdbcExecutionOrchestrationRepository
   }
 
   @Override
-  public void defer(UUID executionId, String errorCode, Duration delay) {
+  @Transactional
+  public void defer(UUID executionId, UUID claimToken, String errorCode, Duration delay) {
+    requireClaim(executionId, claimToken);
     jdbc.update(
         """
         UPDATE app.executions
@@ -326,7 +340,9 @@ public class JdbcExecutionOrchestrationRepository
   }
 
   @Override
-  public void fail(UUID executionId, String errorCode) {
+  @Transactional
+  public void fail(UUID executionId, UUID claimToken, String errorCode) {
+    requireClaim(executionId, claimToken);
     jdbc.update(
         """
         UPDATE app.executions
@@ -338,6 +354,25 @@ public class JdbcExecutionOrchestrationRepository
         """,
         errorCode,
         executionId);
+  }
+
+  @Override
+  public void release(UUID executionId, UUID claimToken) {
+    jdbc.update("""
+        UPDATE app.executions SET orchestration_claim_token = NULL,
+          orchestration_claim_expires_at = NULL
+        WHERE id = ? AND orchestration_claim_token = ?
+        """, executionId, claimToken);
+  }
+
+  private void requireClaim(UUID executionId, UUID claimToken) {
+    var owned = jdbc.queryForList("""
+        SELECT id FROM app.executions
+        WHERE id = ? AND orchestration_claim_token = ?
+          AND orchestration_claim_expires_at > clock_timestamp()
+        FOR UPDATE
+        """, UUID.class, executionId, claimToken);
+    if (owned.isEmpty()) throw new IllegalStateException("Execution claim expired or replaced");
   }
 
   private CaptureProgress captureProgress(UUID executionId) {
@@ -420,7 +455,8 @@ public class JdbcExecutionOrchestrationRepository
         result.getObject("analysis_context_id", UUID.class),
         result.getString("analysis_context_sha256"),
         result.getObject("analysis_batch_id", UUID.class),
-        result.getInt("orchestration_attempts"));
+        result.getInt("orchestration_attempts"),
+        result.getObject("orchestration_claim_token", UUID.class));
   }
 
   private CaptureWorkItem captureWorkItem(ResultSet result, int row) throws SQLException {

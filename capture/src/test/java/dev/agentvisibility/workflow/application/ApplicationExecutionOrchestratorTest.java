@@ -47,6 +47,7 @@ import org.mockito.ArgumentCaptor;
 class ApplicationExecutionOrchestratorTest {
   private static final UUID EXECUTION_ID =
       UUID.fromString("60000000-0000-0000-0000-000000000091");
+  private static final UUID CLAIM = UUID.randomUUID();
   private static final UUID ITEM_ID =
       UUID.fromString("61000000-0000-0000-0000-000000000091");
   private static final UUID QUERY_REVISION_ID =
@@ -68,7 +69,7 @@ class ApplicationExecutionOrchestratorTest {
               .findAndRegisterModules()
               .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
   private final ExecutionOrchestrationPolicy policy =
-      new ExecutionOrchestrationPolicy(3, Duration.ofSeconds(1), Duration.ofMinutes(1));
+      new ExecutionOrchestrationPolicy(3, Duration.ofSeconds(1), Duration.ofMinutes(1), 8, Duration.ofMinutes(2));
   private ApplicationExecutionOrchestrator orchestrator;
   private String configurationJson;
 
@@ -81,7 +82,7 @@ class ApplicationExecutionOrchestratorTest {
   @Test
   void createsContextFromFrozenExecutionBeforeAnyCaptureWork() {
     ExecutionWork execution = work(ExecutionState.CREATED, null, null);
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
     when(analysis.readiness("execution-" + EXECUTION_ID + "-context"))
         .thenReturn(new AnalysisClient.AnalysisHealth("ok"));
     AnalysisContextReference reference =
@@ -102,7 +103,7 @@ class ApplicationExecutionOrchestratorTest {
       assertThat(entity.aliases()).containsExactly("Allead Engine");
       assertThat(entity.domains()).containsExactly("allead.com.br");
     });
-    verify(executions).startCapturing(EXECUTION_ID, reference);
+    verify(executions).startCapturing(EXECUTION_ID, CLAIM, reference);
     verify(probes, never()).submit(any(), any());
   }
 
@@ -116,8 +117,8 @@ class ApplicationExecutionOrchestratorTest {
             QUERY_REVISION_ID,
             json.canonical(configuration().targets().getFirst()),
             json.canonical(configuration().protocolVariants().getFirst()));
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
-    when(executions.nextPlannedItem(EXECUTION_ID)).thenReturn(Optional.of(item));
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
+    when(executions.nextPlannedItem(EXECUTION_ID, CLAIM)).thenReturn(Optional.of(item));
     Submission submission =
         new Submission(UUID.randomUUID(), "a".repeat(64), List.of(UUID.randomUUID()));
     when(probes.submit(any(), any())).thenReturn(submission);
@@ -138,15 +139,15 @@ class ApplicationExecutionOrchestratorTest {
     });
     assertThat(specification.getValue().protocol().webSearch())
         .isEqualTo(ProbeSpecification.SearchMode.AUTO);
-    verify(executions).attachCapture(EXECUTION_ID, ITEM_ID, submission);
+    verify(executions).attachCapture(EXECUTION_ID, CLAIM, ITEM_ID, submission);
   }
 
   @Test
   void submitsExactSelectedRunsToOneIdempotentAnalysisBatch() {
     ExecutionWork execution = work(ExecutionState.CAPTURING, CONTEXT_ID, null);
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
-    when(executions.nextPlannedItem(EXECUTION_ID)).thenReturn(Optional.empty());
-    when(executions.refreshCapture(EXECUTION_ID))
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
+    when(executions.nextPlannedItem(EXECUTION_ID, CLAIM)).thenReturn(Optional.empty());
+    when(executions.refreshCapture(EXECUTION_ID, CLAIM))
         .thenReturn(new CaptureProgress(0, 0, 1, 0, 0, List.of(RUN_ID)));
     AnalysisBatchSummary batch = batchSummary(AnalysisJobState.PENDING);
     when(analysis.createBatch(any(), any())).thenReturn(batch);
@@ -164,20 +165,20 @@ class ApplicationExecutionOrchestratorTest {
     assertThat(command.getValue().analysisProfile().analyzers())
         .containsExactlyElementsOf(configuration().analysisProfile().analyzers());
     assertThat(command.getValue().maxAttempts()).isEqualTo(3);
-    verify(executions).bindAnalysisBatch(EXECUTION_ID, batch);
+    verify(executions).bindAnalysisBatch(EXECUTION_ID, CLAIM, batch);
   }
 
   @Test
   void projectsAnalysisStatusBackToTheExecutionItems() {
     ExecutionWork execution = work(ExecutionState.ANALYZING, CONTEXT_ID, BATCH_ID);
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
     AnalysisBatchDetail detail = batchDetail();
     when(analysis.getBatch(BATCH_ID, "execution-" + EXECUTION_ID + "-analysis-status"))
         .thenReturn(detail);
 
     orchestrator.advanceOne(policy);
 
-    verify(executions).applyAnalysisBatch(EXECUTION_ID, detail);
+    verify(executions).applyAnalysisBatch(EXECUTION_ID, CLAIM, detail);
   }
 
   @Test
@@ -191,8 +192,8 @@ class ApplicationExecutionOrchestratorTest {
             null,
             null,
             null,
-            3);
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
+            3, CLAIM);
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
     when(analysis.readiness(any()))
         .thenThrow(
             new AnalysisClientException(
@@ -206,35 +207,109 @@ class ApplicationExecutionOrchestratorTest {
     orchestrator.advanceOne(policy);
 
     verify(executions)
-        .defer(EXECUTION_ID, "ANALYSIS_TRANSPORT", Duration.ofSeconds(8));
-    verify(executions, never()).startCapturing(any(), any());
+        .defer(EXECUTION_ID, CLAIM, "ANALYSIS_TRANSPORT", Duration.ofSeconds(8));
+    verify(executions, never()).startCapturing(any(), any(), any());
   }
 
   @Test
   void defersWhenAnalysisReadinessIsTemporarilyUnavailable() {
     ExecutionWork execution = work(ExecutionState.CREATED, null, null);
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
     when(analysis.readiness(any())).thenReturn(new AnalysisClient.AnalysisHealth("starting"));
 
     orchestrator.advanceOne(policy);
 
     verify(executions)
-        .defer(EXECUTION_ID, "ORCHESTRATION_TRANSIENT_ERROR", Duration.ofSeconds(1));
-    verify(executions, never()).startCapturing(any(), any());
+        .defer(EXECUTION_ID, CLAIM, "ORCHESTRATION_TRANSIENT_ERROR", Duration.ofSeconds(1));
+    verify(executions, never()).startCapturing(any(), any(), any());
   }
 
   @Test
   void failsExecutionWhenTerminalCaptureHasNoAuditableRun() {
     ExecutionWork execution = work(ExecutionState.CAPTURING, CONTEXT_ID, null);
-    when(executions.nextReady()).thenReturn(Optional.of(execution));
-    when(executions.nextPlannedItem(EXECUTION_ID)).thenReturn(Optional.empty());
-    when(executions.refreshCapture(EXECUTION_ID))
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
+    when(executions.nextPlannedItem(EXECUTION_ID, CLAIM)).thenReturn(Optional.empty());
+    when(executions.refreshCapture(EXECUTION_ID, CLAIM))
         .thenReturn(new CaptureProgress(0, 0, 0, 1, 1, List.of()));
 
     orchestrator.advanceOne(policy);
 
-    verify(executions).fail(EXECUTION_ID, "CAPTURE_TERMINAL_WITHOUT_RUN");
+    verify(executions).fail(EXECUTION_ID, CLAIM, "CAPTURE_TERMINAL_WITHOUT_RUN");
     verify(analysis, never()).createBatch(any(), any());
+  }
+
+  @Test
+  void stopsAfterConfiguredRetryBudgetAndReleasesClaim() {
+    var execution = new ExecutionWork(EXECUTION_ID, ExecutionState.CREATED,
+        configurationJson, 1, null, null, null, 7, CLAIM);
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
+    when(analysis.readiness(any())).thenThrow(new AnalysisClientException(
+        AnalysisClientException.Kind.TIMEOUT, "timeout", null, null, "request", null));
+    orchestrator.advanceOne(policy);
+    verify(executions).fail(EXECUTION_ID, CLAIM, "ANALYSIS_TIMEOUT");
+    verify(executions, never()).defer(any(), any(), any(), any());
+    verify(executions).release(EXECUTION_ID, CLAIM);
+  }
+
+  @Test
+  void failsPermanentPythonContractErrorImmediately() {
+    when(executions.nextReady(policy.leaseDuration()))
+        .thenReturn(Optional.of(work(ExecutionState.CREATED, null, null)));
+    when(analysis.readiness(any())).thenThrow(new AnalysisClientException(
+        AnalysisClientException.Kind.HTTP, "invalid", 422, "invalid", "request", null));
+    orchestrator.advanceOne(policy);
+    verify(executions).fail(EXECUTION_ID, CLAIM, "ANALYSIS_HTTP");
+    verify(executions, never()).defer(any(), any(), any(), any());
+  }
+
+  @Test
+  void competingWorkerDoesNoWorkWithoutClaim() {
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.empty());
+    assertThat(orchestrator.advanceOne(policy)).isFalse();
+    verify(analysis, never()).readiness(any());
+    verify(probes, never()).submit(any(), any());
+  }
+
+  @Test
+  void corruptConfigurationFailsBeforeProviderSubmission() {
+    var execution = new ExecutionWork(EXECUTION_ID, ExecutionState.CREATED,
+        "{invalid", 1, null, null, null, 0, CLAIM);
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
+    when(analysis.readiness(any())).thenReturn(new AnalysisClient.AnalysisHealth("ok"));
+    orchestrator.advanceOne(policy);
+    verify(executions).fail(EXECUTION_ID, CLAIM, "ORCHESTRATION_CONTRACT_ERROR");
+    verify(probes, never()).submit(any(), any());
+  }
+
+  @Test
+  void duplicateCapturePollReusesPaidWorkIdentity() {
+    when(executions.nextReady(policy.leaseDuration()))
+        .thenReturn(Optional.of(work(ExecutionState.CAPTURING, CONTEXT_ID, null)));
+    when(executions.nextPlannedItem(EXECUTION_ID, CLAIM)).thenReturn(Optional.of(
+        new CaptureWorkItem(ITEM_ID, EXECUTION_ID, QUERY_REVISION_ID,
+            json.canonical(configuration().targets().getFirst()),
+            json.canonical(configuration().protocolVariants().getFirst()))));
+    var submission = new Submission(UUID.randomUUID(), "a".repeat(64), List.of(UUID.randomUUID()));
+    when(probes.submit(any(), any())).thenReturn(submission);
+    orchestrator.advanceOne(policy);
+    orchestrator.advanceOne(policy);
+    verify(probes, org.mockito.Mockito.times(2)).submit(
+        eq("execution:" + EXECUTION_ID + ":item:" + ITEM_ID + ":capture-v1"), any());
+  }
+
+  @Test
+  void duplicateAnalysisPollReusesExternalBatchIdentity() {
+    when(executions.nextReady(policy.leaseDuration()))
+        .thenReturn(Optional.of(work(ExecutionState.CAPTURING, CONTEXT_ID, null)));
+    when(executions.nextPlannedItem(EXECUTION_ID, CLAIM)).thenReturn(Optional.empty());
+    when(executions.refreshCapture(EXECUTION_ID, CLAIM))
+        .thenReturn(new CaptureProgress(0, 0, 1, 0, 0, List.of(RUN_ID)));
+    when(analysis.createBatch(any(), any())).thenReturn(batchSummary(AnalysisJobState.PENDING));
+    orchestrator.advanceOne(policy);
+    orchestrator.advanceOne(policy);
+    var commands = ArgumentCaptor.forClass(CreateAnalysisBatchCommand.class);
+    verify(analysis, org.mockito.Mockito.times(2)).createBatch(commands.capture(), any());
+    assertThat(commands.getAllValues().get(0)).isEqualTo(commands.getAllValues().get(1));
   }
 
   private ExecutionWork work(ExecutionState state, UUID contextId, UUID batchId) {
@@ -246,7 +321,7 @@ class ApplicationExecutionOrchestratorTest {
         contextId,
         contextId == null ? null : "b".repeat(64),
         batchId,
-        0);
+        0, CLAIM);
   }
 
   private ExecutionConfiguration configuration() {

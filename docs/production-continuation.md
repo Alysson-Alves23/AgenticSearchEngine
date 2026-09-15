@@ -1,0 +1,40 @@
+# Production vertical slice continuation
+
+Initial baseline: `a79bf232454f0f172e0ec46fc11dbd7cb7a8eca0` (`master == origin/master`).
+
+## Milestone 1: orchestration hardening
+
+Implemented PostgreSQL atomic claims using `FOR UPDATE SKIP LOCKED`, a random
+claim token and a configurable expiry (default two minutes). Every repository
+mutation verifies the unexpired token while locking the execution row in a short
+transaction. Network calls run outside transactions. A stale worker cannot write
+or clear a replacement claim; abandoned claims become available after expiry.
+Each step uses existing idempotent Capture and Analysis submission identities.
+If a network request outlasts the lease, persistence is refused and the next
+worker recovers through those identities; this can add latency but cannot create
+additional logical samples. No heartbeat thread is needed for this one-step claim.
+
+`EXECUTION_ORCHESTRATOR_MAX_ATTEMPTS` defaults to 8. Transient failures use
+bounded exponential backoff. Invalid immutable configuration, invalid analytical
+responses and permanent HTTP preconditions fail explicitly. Capture progress
+polling no longer resets the Analysis submission retry counter.
+
+The selected Capture Run must match the terminal job attempt number. Technical
+retries remain one sample. Missing terminal evidence fails explicitly.
+
+Validation on 2026-09-15:
+
+- 13 orchestration unit tests passed, including duplicate submission identities,
+  permanent errors, timeout exhaustion, unavailable readiness and claim exclusion.
+- Full `mvnw.cmd verify`: 49 tests reported, 37 passed, 5 skipped, 7 setup errors.
+  All seven setup errors are Testcontainers unable to find Docker.
+- Five opt-in PostgreSQL tests cover competing claims, expiry recovery, stale
+  writes, retry counter preservation and terminal retry selection. They were
+  skipped because `APPLICATION_TEST_DATABASE_URL` is absent.
+- Docker Desktop executable exists, but starting it once did not bring up the
+  Linux engine. No local PostgreSQL service or listener was found.
+- No paid provider calls were made.
+
+**Gate BLOCKED:** PostgreSQL/Docker runtime validation. Milestone 1 is implemented
+but is not claimed fully validated. Production remains blocked; later milestones
+and the real provider/browser proof remain required.

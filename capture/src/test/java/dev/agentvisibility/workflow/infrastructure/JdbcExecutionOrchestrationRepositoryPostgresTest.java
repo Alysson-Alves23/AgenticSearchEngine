@@ -10,6 +10,11 @@ import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisJobState;
 import dev.agentvisibility.analysis.application.AnalysisClient.AnalysisProfile;
 import dev.agentvisibility.probe.application.ProbeRepository.Submission;
 import java.time.Instant;
+import java.time.Duration;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Assumptions;
@@ -30,7 +35,12 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
         databaseUrl != null && !databaseUrl.isBlank(),
         "APPLICATION_TEST_DATABASE_URL is not configured");
     jdbc = new JdbcTemplate(new DriverManagerDataSource(databaseUrl));
-    repository = new JdbcExecutionOrchestrationRepository(jdbc);
+    var target = new JdbcExecutionOrchestrationRepository(jdbc);
+    var proxy = new ProxyFactory(target);
+    proxy.setProxyTargetClass(true);
+    proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(jdbc.getDataSource()),
+        new AnnotationTransactionAttributeSource()));
+    repository = (JdbcExecutionOrchestrationRepository) proxy.getProxy();
   }
 
   @Test
@@ -39,18 +49,19 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
     Submission submission =
         new Submission(fixture.requestId(), HASH, List.of(fixture.jobId()));
 
-    repository.attachCapture(fixture.executionId(), fixture.itemId(), submission);
-    var queued = repository.refreshCapture(fixture.executionId());
+    repository.attachCapture(fixture.executionId(), fixture.claimToken(), fixture.itemId(), submission);
+    var queued = repository.refreshCapture(fixture.executionId(), fixture.claimToken());
     assertThat(queued.queued()).isEqualTo(1);
     assertThat(queued.selectedRunIds()).isEmpty();
 
     UUID failedRun = captureRun(fixture, 1, "NETWORK_ERROR");
-    UUID successfulRun = captureRun(fixture, 2, "RESPONSE");
+    captureRun(fixture, 2, "NETWORK_ERROR");
+    UUID successfulRun = captureRun(fixture, 3, "RESPONSE");
     jdbc.update(
-        "UPDATE public.probe_jobs SET state = 'COMPLETED', attempt_number = 2 WHERE id = ?",
+        "UPDATE public.probe_jobs SET state = 'COMPLETED', attempt_number = 3 WHERE id = ?",
         fixture.jobId());
 
-    var captured = repository.refreshCapture(fixture.executionId());
+    var captured = repository.refreshCapture(fixture.executionId(), fixture.claimToken());
     assertThat(captured.readyForAnalysis(1)).isTrue();
     assertThat(captured.succeeded()).isEqualTo(1);
     assertThat(captured.selectedRunIds()).containsExactly(successfulRun).doesNotContain(failedRun);
@@ -64,7 +75,7 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
     UUID batchId = UUID.randomUUID();
     String externalId = "execution:" + fixture.executionId() + ":analysis-v1";
     repository.bindAnalysisBatch(
-        fixture.executionId(),
+        fixture.executionId(), fixture.claimToken(),
         new AnalysisBatchSummary(
             batchId,
             externalId,
@@ -91,7 +102,7 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
             Instant.now(),
             Instant.now());
     repository.applyAnalysisBatch(
-        fixture.executionId(),
+        fixture.executionId(), fixture.claimToken(),
         new AnalysisBatchDetail(
             batchId,
             externalId,
@@ -155,6 +166,75 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
                     failedRun,
                     fixture.itemId()))
         .hasMessageContaining("Execution item identity is immutable");
+  }
+
+  @Test
+  void allRetriesFailedSelectsExactlyOneTerminalObservation() {
+    var fixture = fixture();
+    repository.attachCapture(fixture.executionId(), fixture.claimToken(), fixture.itemId(),
+        new Submission(fixture.requestId(), HASH, List.of(fixture.jobId())));
+    captureRun(fixture, 1, "NETWORK_ERROR");
+    captureRun(fixture, 2, "NETWORK_ERROR");
+    var terminal = captureRun(fixture, 3, "NETWORK_ERROR");
+    jdbc.update("UPDATE public.probe_jobs SET state = 'FAILED', attempt_number = 3 WHERE id = ?",
+        fixture.jobId());
+    var progress = repository.refreshCapture(fixture.executionId(), fixture.claimToken());
+    assertThat(progress.selectedRunIds()).containsExactly(terminal);
+    assertThat(repository.refreshCapture(fixture.executionId(), fixture.claimToken()).selectedRunIds())
+        .containsExactly(terminal);
+  }
+
+  @Test
+  void expiredClaimCannotPersistOrReleaseReplacementClaim() {
+    var fixture = fixture();
+    var replacement = UUID.randomUUID();
+    jdbc.update("UPDATE app.executions SET orchestration_claim_token = ? WHERE id = ?",
+        replacement, fixture.executionId());
+    assertThatThrownBy(() -> repository.fail(fixture.executionId(), fixture.claimToken(), "STALE"))
+        .hasMessageContaining("claim expired or replaced");
+    repository.release(fixture.executionId(), fixture.claimToken());
+    assertThat(jdbc.queryForObject("SELECT orchestration_claim_token FROM app.executions WHERE id = ?",
+        UUID.class, fixture.executionId())).isEqualTo(replacement);
+  }
+
+  @Test
+  void capturePollingDoesNotResetSubmissionRetryBudget() {
+    var fixture = fixture();
+    repository.defer(fixture.executionId(), fixture.claimToken(), "ANALYSIS_TIMEOUT", Duration.ofSeconds(1));
+    repository.refreshCapture(fixture.executionId(), fixture.claimToken());
+    assertThat(jdbc.queryForObject("SELECT orchestration_attempts FROM app.executions WHERE id = ?",
+        Integer.class, fixture.executionId())).isEqualTo(1);
+  }
+
+  @Test
+  void twoInstancesClaimOnceAndRestartRecoversExpiredLease() throws Exception {
+    var fixture = fixture();
+    jdbc.update("UPDATE app.executions SET orchestration_claim_token = NULL, "
+        + "orchestration_claim_expires_at = NULL, orchestration_available_at = '1970-01-01' WHERE id = ?",
+        fixture.executionId());
+    var other = new JdbcExecutionOrchestrationRepository(jdbc);
+    try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var start = new java.util.concurrent.CountDownLatch(1);
+      var first = workers.submit(() -> { start.await(); return repository.nextReady(Duration.ofMinutes(2)); });
+      var second = workers.submit(() -> { start.await(); return other.nextReady(Duration.ofMinutes(2)); });
+      start.countDown();
+      var claims = java.util.stream.Stream.of(first.get(), second.get())
+          .flatMap(java.util.Optional::stream).toList();
+      assertThat(claims.stream().filter(c -> c.id().equals(fixture.executionId())).count()).isEqualTo(1);
+      var original = claims.stream().filter(c -> c.id().equals(fixture.executionId())).findFirst().orElseThrow();
+      jdbc.update("UPDATE app.executions SET orchestration_claim_expires_at = clock_timestamp() - interval '1 second' WHERE id = ?",
+          fixture.executionId());
+      var recovered = other.nextReady(Duration.ofMinutes(2)).orElseThrow();
+      assertThat(recovered.id()).isEqualTo(fixture.executionId());
+      assertThat(recovered.claimToken()).isNotEqualTo(original.claimToken());
+      assertThatThrownBy(() -> repository.fail(original.id(), original.claimToken(), "STALE"))
+          .hasMessageContaining("claim expired or replaced");
+      repository.release(recovered.id(), recovered.claimToken());
+      for (var claim : claims) repository.release(claim.id(), claim.claimToken());
+    } finally {
+      jdbc.update("UPDATE app.executions SET orchestration_available_at = clock_timestamp() + interval '1 day' WHERE id = ?",
+          fixture.executionId());
+    }
   }
 
   private Fixture fixture() {
@@ -285,13 +365,17 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
         """,
         jobId,
         requestId);
+    UUID claimToken = UUID.randomUUID();
+    jdbc.update("UPDATE app.executions SET orchestration_claim_token = ?, "
+        + "orchestration_claim_expires_at = clock_timestamp() + interval '2 minutes' WHERE id = ?",
+        claimToken, executionId);
     return new Fixture(
         executionId,
         itemId,
         requestId,
         jobId,
         queryRevisionId,
-        contextId);
+        contextId, claimToken);
   }
 
   private UUID captureRun(Fixture fixture, int attempt, String outcome) {
@@ -348,5 +432,5 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
       UUID requestId,
       UUID jobId,
       UUID queryRevisionId,
-      UUID contextId) {}
+      UUID contextId, UUID claimToken) {}
 }

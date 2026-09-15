@@ -3,9 +3,11 @@ package dev.agentvisibility.workflow.application;
 import java.time.Duration;
 
 public record ExecutionOrchestrationPolicy(
-    int analysisMaxAttempts, Duration initialRetryDelay, Duration maxRetryDelay) {
+    int analysisMaxAttempts, Duration initialRetryDelay, Duration maxRetryDelay,
+    int maxAttempts, Duration leaseDuration) {
   public ExecutionOrchestrationPolicy {
-    if (analysisMaxAttempts < 1
+    if (maxAttempts < 1 || leaseDuration == null || leaseDuration.isNegative() || leaseDuration.isZero()
+        || analysisMaxAttempts < 1
         || initialRetryDelay == null
         || initialRetryDelay.isNegative()
         || initialRetryDelay.isZero()

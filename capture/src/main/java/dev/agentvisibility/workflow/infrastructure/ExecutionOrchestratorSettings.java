@@ -15,11 +15,14 @@ public record ExecutionOrchestratorSettings(
     @Min(1) @Max(100) int stepsPerPoll,
     @Min(1) @Max(20) int analysisMaxAttempts,
     @NotNull Duration initialRetryDelay,
-    @NotNull Duration maxRetryDelay) {
+    @NotNull Duration maxRetryDelay,
+    @Min(1) @Max(100) int maxAttempts,
+    @NotNull Duration leaseDuration) {
 
   @AssertTrue(message = "Execution orchestrator retry delays are invalid")
   public boolean areRetryDelaysValid() {
-    return initialRetryDelay != null
+    return leaseDuration != null && !leaseDuration.isNegative() && !leaseDuration.isZero()
+        && initialRetryDelay != null
         && !initialRetryDelay.isNegative()
         && !initialRetryDelay.isZero()
         && maxRetryDelay != null
