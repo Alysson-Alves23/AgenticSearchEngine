@@ -1,10 +1,5 @@
 spring:
   application:
-  usage:
-    max-logical-samples: ${USAGE_MAX_LOGICAL_SAMPLES:100}
-    max-concurrent-executions: ${USAGE_MAX_CONCURRENT_EXECUTIONS:2}
-    daily-capture-calls: ${USAGE_DAILY_CAPTURE_CALLS:1000}
-    monthly-capture-calls: ${USAGE_MONTHLY_CAPTURE_CALLS:10000}
     name: agent-visibility-capture
   profiles:
     default: local
