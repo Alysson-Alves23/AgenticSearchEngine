@@ -99,3 +99,20 @@ calls continue; there is no cancellation button or misleading cancellation state
 Validation: 7 service tests passed (including estimate without side effects and
 cross-workspace UUID non-disclosure); focused verify and packaging passed. HTTP
 and database end-to-end validation remain pending the PostgreSQL/Docker gate.
+
+## Milestone 5: audited Java result facade
+
+Added typed analytical DTOs preserving the Python read contract, including ratios,
+coverage, full historical queries, evidence offsets, citations/supports and all
+component provenance. Added execution-scoped overview, runs, run detail, brands,
+brand detail, evidence, comparisons and published-scope routes. Selection accepts
+only target/protocol dimensions; the exact snapshot ID is resolved from app
+associations after tenant authorization. Results are hidden until COMPLETED.
+Run detail verifies run/consolidated identity and adds the frozen target, protocol,
+query revision and repetition from the app execution item. Evidence and runs
+forward bounded pagination and opaque cursors without fetching additional pages.
+
+Five result service tests passed: cross-tenant rejection for every result route,
+exact snapshot/cursor forwarding, unpublished scope exclusion, unknown segment
+and foreign Run rejection. Typed client tests and focused verify passed. The sources
+route is the next milestone; real HTTP/database/browser audit remains unverified.

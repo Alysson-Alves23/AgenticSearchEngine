@@ -39,6 +39,13 @@ public interface AnalysisClient {
       @JsonProperty("calculator_version") String calculatorVersion,
       @JsonProperty("consolidated_analysis_ids") List<UUID> consolidatedAnalysisIds) {}
 
+  AnalysisReadModels.MetricSnapshotDetailResponse snapshot(UUID snapshotId, String requestId);
+  AnalysisReadModels.SnapshotRunHistoryResponse runs(UUID snapshotId, int limit, String cursor, String requestId);
+  AnalysisReadModels.SnapshotRunDetailResponse run(UUID snapshotId, UUID runId, String requestId);
+  AnalysisReadModels.EntityListResponse entities(UUID snapshotId, String requestId);
+  AnalysisReadModels.EntityDetailResponse entity(UUID snapshotId, UUID entityId, String requestId);
+  AnalysisReadModels.EvidenceHistoryResponse evidence(UUID snapshotId, int limit, String cursor, String requestId);
+
   record AnalysisProfile(
       @JsonProperty("schema_version") String schemaVersion, List<String> analyzers) {}
 

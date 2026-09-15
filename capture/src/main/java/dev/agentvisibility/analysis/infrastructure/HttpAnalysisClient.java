@@ -1,6 +1,7 @@
 package dev.agentvisibility.analysis.infrastructure;
 
 import dev.agentvisibility.analysis.application.AnalysisClient;
+import dev.agentvisibility.analysis.application.AnalysisReadModels;
 import dev.agentvisibility.analysis.application.AnalysisClientException;
 import dev.agentvisibility.shared.Json;
 import java.io.IOException;
@@ -79,6 +80,44 @@ public class HttpAnalysisClient implements AnalysisClient {
   public MetricSnapshotReference createMetricSnapshot(CreateMetricSnapshotCommand command, String requestId) {
     requireCommand(command, "command");
     return post("/internal/v1/analysis/metric-snapshots", command, requestId, MetricSnapshotReference.class);
+  }
+
+  private static String snapshotPath(UUID id) {
+    requireCommand(id, "snapshotId");
+    return "/internal/v1/analysis/metric-snapshots/" + id;
+  }
+
+  private static String page(int limit, String cursor) {
+    if (limit < 1 || limit > 100) throw new IllegalArgumentException("Invalid page size");
+    if (cursor != null && cursor.length() > 4096) throw new IllegalArgumentException("Invalid cursor");
+    return "?limit=" + limit + (cursor == null ? "" : "&cursor=" + java.net.URLEncoder.encode(cursor, java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  @Override
+  public AnalysisReadModels.MetricSnapshotDetailResponse snapshot(UUID id, String requestId) {
+    return get(snapshotPath(id), requestId, AnalysisReadModels.MetricSnapshotDetailResponse.class);
+  }
+  @Override
+  public AnalysisReadModels.SnapshotRunHistoryResponse runs(UUID id, int limit, String cursor, String requestId) {
+    return get(snapshotPath(id) + "/runs" + page(limit, cursor), requestId, AnalysisReadModels.SnapshotRunHistoryResponse.class);
+  }
+  @Override
+  public AnalysisReadModels.SnapshotRunDetailResponse run(UUID id, UUID runId, String requestId) {
+    requireCommand(runId, "runId");
+    return get(snapshotPath(id) + "/runs/" + runId, requestId, AnalysisReadModels.SnapshotRunDetailResponse.class);
+  }
+  @Override
+  public AnalysisReadModels.EntityListResponse entities(UUID id, String requestId) {
+    return get(snapshotPath(id) + "/entities", requestId, AnalysisReadModels.EntityListResponse.class);
+  }
+  @Override
+  public AnalysisReadModels.EntityDetailResponse entity(UUID id, UUID entityId, String requestId) {
+    requireCommand(entityId, "entityId");
+    return get(snapshotPath(id) + "/entities/" + entityId, requestId, AnalysisReadModels.EntityDetailResponse.class);
+  }
+  @Override
+  public AnalysisReadModels.EvidenceHistoryResponse evidence(UUID id, int limit, String cursor, String requestId) {
+    return get(snapshotPath(id) + "/evidence" + page(limit, cursor), requestId, AnalysisReadModels.EvidenceHistoryResponse.class);
   }
 
   private <T> T get(String path, String requestId, Class<T> responseType) {
