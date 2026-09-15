@@ -44,6 +44,23 @@ public interface ExecutionOrchestrationRepository {
     }
   }
 
+  record FinalizationItem(UUID id, UUID targetId, UUID protocolVariantId,
+      String status, UUID consolidatedAnalysisId) {}
+
+  record MetricScopeKey(String scopeType, UUID targetId, UUID protocolVariantId) {}
+
+  record PublishedScope(MetricScopeKey scope, UUID metricSnapshotId) {}
+
+  List<FinalizationItem> finalizationItems(UUID executionId, UUID claimToken);
+
+  List<PublishedScope> publishedScopes(UUID executionId, UUID claimToken);
+
+  void publishScope(UUID executionId, UUID claimToken, MetricScopeKey scope, UUID metricSnapshotId);
+
+  void finish(UUID executionId, UUID claimToken, List<MetricScopeKey> requiredScopes);
+
+  void failAnalysis(UUID executionId, UUID claimToken, boolean partial);
+
   Optional<ExecutionWork> nextReady(Duration leaseDuration);
 
   Optional<CaptureWorkItem> nextPlannedItem(UUID executionId, UUID claimToken);

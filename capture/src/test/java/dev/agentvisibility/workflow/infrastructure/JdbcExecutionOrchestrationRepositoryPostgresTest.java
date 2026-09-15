@@ -152,6 +152,25 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
         .containsEntry("status", "COMPLETED")
         .containsEntry("analysis_state", "COMPLETED")
         .containsEntry("consolidated_analysis_id", consolidatedId);
+    var finalItem = repository.finalizationItems(fixture.executionId(), fixture.claimToken()).getFirst();
+    var scopes = List.of(
+        new dev.agentvisibility.workflow.application.ExecutionOrchestrationRepository.MetricScopeKey("OVERALL", null, null),
+        new dev.agentvisibility.workflow.application.ExecutionOrchestrationRepository.MetricScopeKey("TARGET", finalItem.targetId(), null),
+        new dev.agentvisibility.workflow.application.ExecutionOrchestrationRepository.MetricScopeKey("PROTOCOL_VARIANT", null, finalItem.protocolVariantId()),
+        new dev.agentvisibility.workflow.application.ExecutionOrchestrationRepository.MetricScopeKey("TARGET_PROTOCOL_VARIANT", finalItem.targetId(), finalItem.protocolVariantId()));
+    assertThatThrownBy(() -> repository.finish(fixture.executionId(), fixture.claimToken(), scopes))
+        .hasMessageContaining("Mandatory execution metric scopes are missing");
+    for (var scope : scopes) {
+      var snapshotId = UUID.randomUUID();
+      repository.publishScope(fixture.executionId(), fixture.claimToken(), scope, snapshotId);
+      repository.publishScope(fixture.executionId(), fixture.claimToken(), scope, snapshotId);
+      assertThatThrownBy(() -> repository.publishScope(fixture.executionId(), fixture.claimToken(), scope, UUID.randomUUID()))
+          .hasMessageContaining("Published scope is immutable");
+    }
+    assertThat(repository.publishedScopes(fixture.executionId(), fixture.claimToken())).hasSize(4);
+    repository.finish(fixture.executionId(), fixture.claimToken(), scopes);
+    assertThat(jdbc.queryForObject("SELECT status FROM app.executions WHERE id = ?", String.class, fixture.executionId()))
+        .isEqualTo("COMPLETED");
     assertThatThrownBy(
             () ->
                 jdbc.update(

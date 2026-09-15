@@ -53,6 +53,7 @@ public class ApplicationExecutionOrchestrator {
         case CREATED, QUEUED -> initialize(execution);
         case CAPTURING -> capture(execution, policy);
         case ANALYZING -> analyze(execution);
+        case FINALIZING -> finalizeExecution(execution);
         default -> throw new IllegalStateException("Execution is not orchestratable");
       }
     } catch (AnalysisClientException failure) {
@@ -164,6 +165,46 @@ public class ApplicationExecutionOrchestrator {
       throw new IllegalArgumentException("Analysis batch status differs from execution");
     }
     executions.applyAnalysisBatch(execution.id(), execution.claimToken(), batch);
+  }
+
+  private void finalizeExecution(ExecutionWork execution) {
+    var items = executions.finalizationItems(execution.id(), execution.claimToken());
+    if (items.size() != execution.logicalSamples()) {
+      throw new IllegalArgumentException("Execution item count differs from immutable plan");
+    }
+    long completed = items.stream().filter(item -> "COMPLETED".equals(item.status())
+        && item.consolidatedAnalysisId() != null).count();
+    if (completed != items.size()) {
+      executions.failAnalysis(execution.id(), execution.claimToken(), completed > 0);
+      return;
+    }
+    var scopes = new java.util.LinkedHashMap<ExecutionOrchestrationRepository.MetricScopeKey, java.util.List<UUID>>();
+    for (var item : items) {
+      var keys = List.of(
+          new ExecutionOrchestrationRepository.MetricScopeKey("OVERALL", null, null),
+          new ExecutionOrchestrationRepository.MetricScopeKey("TARGET", item.targetId(), null),
+          new ExecutionOrchestrationRepository.MetricScopeKey("PROTOCOL_VARIANT", null, item.protocolVariantId()),
+          new ExecutionOrchestrationRepository.MetricScopeKey("TARGET_PROTOCOL_VARIANT", item.targetId(), item.protocolVariantId()));
+      for (var key : keys) scopes.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(item.consolidatedAnalysisId());
+    }
+    var published = executions.publishedScopes(execution.id(), execution.claimToken()).stream()
+        .map(ExecutionOrchestrationRepository.PublishedScope::scope).collect(java.util.stream.Collectors.toSet());
+    if (!scopes.keySet().containsAll(published)) {
+      throw new IllegalArgumentException("Published scope differs from execution plan");
+    }
+    for (var entry : scopes.entrySet()) {
+      if (published.contains(entry.getKey())) continue;
+      var reference = analysis.createMetricSnapshot(
+          new AnalysisClient.CreateMetricSnapshotCommand(entry.getValue()), requestId(execution.id(), "metrics"));
+      if (reference.metricSnapshotId() == null || reference.consolidatedAnalysisIds() == null
+          || reference.consolidatedAnalysisIds().size() != entry.getValue().size()
+          || !new java.util.HashSet<>(reference.consolidatedAnalysisIds()).equals(new java.util.HashSet<>(entry.getValue()))) {
+        throw new IllegalArgumentException("Metric snapshot sources differ from required execution scope");
+      }
+      executions.publishScope(execution.id(), execution.claimToken(), entry.getKey(), reference.metricSnapshotId());
+      return; // one bounded remote operation per lease; restart resumes remaining scopes
+    }
+    executions.finish(execution.id(), execution.claimToken(), List.copyOf(scopes.keySet()));
   }
 
   private ProbeSpecification specification(ExecutionWork execution, CaptureWorkItem item) {

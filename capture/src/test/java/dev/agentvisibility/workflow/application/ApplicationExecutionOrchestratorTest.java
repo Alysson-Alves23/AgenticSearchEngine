@@ -312,6 +312,82 @@ class ApplicationExecutionOrchestratorTest {
     assertThat(commands.getAllValues().get(0)).isEqualTo(commands.getAllValues().get(1));
   }
 
+  @Test
+  void finalizesAllExactScopesAndResumesWithoutDuplicatePublication() {
+    var targetA = UUID.randomUUID();
+    var targetB = UUID.randomUUID();
+    var protocolA = UUID.randomUUID();
+    var protocolB = UUID.randomUUID();
+    var items = new java.util.ArrayList<ExecutionOrchestrationRepository.FinalizationItem>();
+    for (var target : List.of(targetA, targetB)) {
+      for (var protocol : List.of(protocolA, protocolB)) {
+        items.add(new ExecutionOrchestrationRepository.FinalizationItem(UUID.randomUUID(), target,
+            protocol, "COMPLETED", UUID.randomUUID()));
+      }
+    }
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(
+        new ExecutionWork(EXECUTION_ID, ExecutionState.FINALIZING, configurationJson, 4,
+            CONTEXT_ID, "b".repeat(64), BATCH_ID, 0, CLAIM)));
+    when(executions.finalizationItems(EXECUTION_ID, CLAIM)).thenReturn(items);
+    var published = new java.util.ArrayList<ExecutionOrchestrationRepository.PublishedScope>();
+    when(executions.publishedScopes(EXECUTION_ID, CLAIM)).thenAnswer(invocation -> List.copyOf(published));
+    when(analysis.createMetricSnapshot(any(), any())).thenAnswer(invocation -> {
+      AnalysisClient.CreateMetricSnapshotCommand command = invocation.getArgument(0);
+      return new AnalysisClient.MetricSnapshotReference(UUID.randomUUID(), "a".repeat(64), "1.0",
+          "visibility-metrics", "1.0.0", command.consolidatedAnalysisIds());
+    });
+    org.mockito.Mockito.doAnswer(invocation -> {
+      published.add(new ExecutionOrchestrationRepository.PublishedScope(invocation.getArgument(2), invocation.getArgument(3)));
+      return null;
+    }).when(executions).publishScope(any(), any(), any(), any());
+    for (int step = 0; step < 10; step++) {
+      // Recreate application worker to verify progress lives in the repository.
+      new ApplicationExecutionOrchestrator(executions, probes, analysis, json).advanceOne(policy);
+    }
+    var commands = ArgumentCaptor.forClass(AnalysisClient.CreateMetricSnapshotCommand.class);
+    verify(analysis, org.mockito.Mockito.times(9)).createMetricSnapshot(commands.capture(), any());
+    assertThat(published).hasSize(9);
+    for (int index = 0; index < published.size(); index++) {
+      var scope = published.get(index).scope();
+      var expected = items.stream()
+          .filter(item -> scope.targetId() == null || scope.targetId().equals(item.targetId()))
+          .filter(item -> scope.protocolVariantId() == null || scope.protocolVariantId().equals(item.protocolVariantId()))
+          .map(ExecutionOrchestrationRepository.FinalizationItem::consolidatedAnalysisId).toList();
+      assertThat(commands.getAllValues().get(index).consolidatedAnalysisIds()).containsExactlyElementsOf(expected);
+    }
+    verify(executions).finish(eq(EXECUTION_ID), eq(CLAIM), any());
+  }
+
+  @Test
+  void analysisSystemFailureNeverPublishesPartialOverall() {
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(
+        new ExecutionWork(EXECUTION_ID, ExecutionState.FINALIZING, configurationJson, 2,
+            CONTEXT_ID, "b".repeat(64), BATCH_ID, 0, CLAIM)));
+    when(executions.finalizationItems(EXECUTION_ID, CLAIM)).thenReturn(List.of(
+        new ExecutionOrchestrationRepository.FinalizationItem(UUID.randomUUID(), UUID.randomUUID(),
+            UUID.randomUUID(), "COMPLETED", UUID.randomUUID()),
+        new ExecutionOrchestrationRepository.FinalizationItem(UUID.randomUUID(), UUID.randomUUID(),
+            UUID.randomUUID(), "FAILED", null)));
+    orchestrator.advanceOne(policy);
+    verify(executions).failAnalysis(EXECUTION_ID, CLAIM, true);
+    verify(analysis, never()).createMetricSnapshot(any(), any());
+    verify(executions, never()).finish(any(), any(), any());
+  }
+
+  @Test
+  void mismatchedMetricSourcesFailWithoutPublishing() {
+    var consolidated = UUID.randomUUID();
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(work(ExecutionState.FINALIZING, CONTEXT_ID, BATCH_ID)));
+    when(executions.finalizationItems(EXECUTION_ID, CLAIM)).thenReturn(List.of(
+        new ExecutionOrchestrationRepository.FinalizationItem(ITEM_ID, UUID.randomUUID(), UUID.randomUUID(), "COMPLETED", consolidated)));
+    when(executions.publishedScopes(EXECUTION_ID, CLAIM)).thenReturn(List.of());
+    when(analysis.createMetricSnapshot(any(), any())).thenReturn(new AnalysisClient.MetricSnapshotReference(
+        UUID.randomUUID(), "a".repeat(64), "1.0", "visibility-metrics", "1.0.0", List.of(UUID.randomUUID())));
+    orchestrator.advanceOne(policy);
+    verify(executions).fail(EXECUTION_ID, CLAIM, "ORCHESTRATION_CONTRACT_ERROR");
+    verify(executions, never()).publishScope(any(), any(), any(), any());
+  }
+
   private ExecutionWork work(ExecutionState state, UUID contextId, UUID batchId) {
     return new ExecutionWork(
         EXECUTION_ID,

@@ -56,3 +56,20 @@ the existing authenticated, correlated HTTP client. POST is not implicitly retri
 Validation: Python full suite 266 passed / 44 skipped, Ruff and mypy passed;
 Java focused client/orchestrator verify and JAR packaging passed. Database and
 live tests remain blocked as described above. The skipped tests are not live proof.
+
+## Milestone 3: execution finalization
+
+FINALIZING now computes explicit OVERALL, TARGET, PROTOCOL_VARIANT and
+TARGET_PROTOCOL_VARIANT source sets from the execution items' exact consolidated
+IDs. One remote metric command runs per lease. Restart resumes unpublished scopes.
+The association uses the existing app table and a unique scope index, rejects
+replacement snapshot IDs and finishes only after all mandatory scopes exist.
+Failed internal Analysis items produce PARTIAL_FAILED or FAILED with no partial
+overall publication. Capture failure observations with valid analysis remain in
+normal metric coverage. Post-batch retry is not exposed; the original immutable
+batch and evidence identities are preserved.
+
+Validation: 16 orchestrator tests and the typed HTTP client tests passed. Java
+verify with those focused tests packaged successfully. The PostgreSQL test now
+also checks duplicate scope publication and refuses premature completion; its
+runtime gate remains blocked by the unavailable database/Docker.

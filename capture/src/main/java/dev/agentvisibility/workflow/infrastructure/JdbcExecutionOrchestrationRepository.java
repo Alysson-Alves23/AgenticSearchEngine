@@ -35,7 +35,7 @@ public class JdbcExecutionOrchestrationRepository
             """
             WITH candidate AS (
               SELECT id FROM app.executions
-              WHERE status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+              WHERE status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING', 'FINALIZING')
                 AND orchestration_available_at <= clock_timestamp()
                 AND (orchestration_claim_expires_at IS NULL
                      OR orchestration_claim_expires_at <= clock_timestamp())
@@ -332,7 +332,7 @@ public class JdbcExecutionOrchestrationRepository
             orchestration_available_at = clock_timestamp() + (? * interval '1 millisecond'),
             last_orchestration_error_code = ?, updated_at = clock_timestamp()
         WHERE id = ?
-          AND status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+          AND status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING', 'FINALIZING')
         """,
         delay.toMillis(),
         errorCode,
@@ -350,7 +350,7 @@ public class JdbcExecutionOrchestrationRepository
             finished_at = COALESCE(finished_at, clock_timestamp()),
             updated_at = clock_timestamp()
         WHERE id = ?
-          AND status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING')
+          AND status IN ('CREATED', 'QUEUED', 'CAPTURING', 'ANALYZING', 'FINALIZING')
         """,
         errorCode,
         executionId);
@@ -373,6 +373,87 @@ public class JdbcExecutionOrchestrationRepository
         FOR UPDATE
         """, UUID.class, executionId, claimToken);
     if (owned.isEmpty()) throw new IllegalStateException("Execution claim expired or replaced");
+  }
+
+  @Override
+  @Transactional
+  public List<FinalizationItem> finalizationItems(UUID executionId, UUID claimToken) {
+    requireClaim(executionId, claimToken);
+    return jdbc.query("""
+        SELECT id, target_id, protocol_variant_id, status, consolidated_analysis_id
+        FROM app.execution_items WHERE execution_id = ? ORDER BY id
+        """, (r, n) -> new FinalizationItem(r.getObject("id", UUID.class),
+          r.getObject("target_id", UUID.class), r.getObject("protocol_variant_id", UUID.class),
+          r.getString("status"), r.getObject("consolidated_analysis_id", UUID.class)), executionId);
+  }
+
+  @Override
+  @Transactional
+  public List<PublishedScope> publishedScopes(UUID executionId, UUID claimToken) {
+    requireClaim(executionId, claimToken);
+    return readScopes(executionId);
+  }
+
+  private List<PublishedScope> readScopes(UUID executionId) {
+    return jdbc.query("""
+        SELECT scope_type, target_id, protocol_variant_id, metric_snapshot_id
+        FROM app.execution_metric_snapshots WHERE execution_id = ?
+        """, (r, n) -> new PublishedScope(new MetricScopeKey(r.getString("scope_type"),
+          r.getObject("target_id", UUID.class), r.getObject("protocol_variant_id", UUID.class)),
+          r.getObject("metric_snapshot_id", UUID.class)), executionId);
+  }
+
+  @Override
+  @Transactional
+  public void publishScope(UUID executionId, UUID claimToken, MetricScopeKey scope, UUID snapshotId) {
+    requireClaim(executionId, claimToken);
+    var existing = readScopes(executionId).stream().filter(s -> s.scope().equals(scope)).findFirst();
+    if (existing.isPresent()) {
+      if (!existing.get().metricSnapshotId().equals(snapshotId)) {
+        throw new IllegalArgumentException("Published scope is immutable");
+      }
+      return;
+    }
+    int inserted = jdbc.update("""
+        INSERT INTO app.execution_metric_snapshots
+          (id, organization_id, workspace_id, execution_id, metric_snapshot_id,
+           scope_type, target_id, protocol_variant_id)
+        SELECT ?, organization_id, workspace_id, id, ?, ?, ?, ?
+        FROM app.executions WHERE id = ? AND status = 'FINALIZING'
+        """, UUID.randomUUID(), snapshotId, scope.scopeType(), scope.targetId(),
+        scope.protocolVariantId(), executionId);
+    requireChanged(inserted, "Execution is not finalizing");
+    touch(executionId);
+  }
+
+  @Override
+  @Transactional
+  public void finish(UUID executionId, UUID claimToken, List<MetricScopeKey> requiredScopes) {
+    requireClaim(executionId, claimToken);
+    var actual = readScopes(executionId).stream().map(PublishedScope::scope).toList();
+    if (requiredScopes.isEmpty() || actual.size() != requiredScopes.size()
+        || !new HashSet<>(actual).equals(new HashSet<>(requiredScopes))) {
+      throw new IllegalArgumentException("Mandatory execution metric scopes are missing");
+    }
+    int changed = jdbc.update("""
+        UPDATE app.executions SET status = 'COMPLETED', finished_at = clock_timestamp(),
+          updated_at = clock_timestamp(), last_orchestration_error_code = NULL
+        WHERE id = ? AND status = 'FINALIZING'
+          AND logical_samples = (SELECT count(*) FROM app.execution_items
+            WHERE execution_id = ? AND status = 'COMPLETED' AND consolidated_analysis_id IS NOT NULL)
+        """, executionId, executionId);
+    requireChanged(changed, "Execution analyses are not all completed");
+  }
+
+  @Override
+  @Transactional
+  public void failAnalysis(UUID executionId, UUID claimToken, boolean partial) {
+    requireClaim(executionId, claimToken);
+    jdbc.update("""
+        UPDATE app.executions SET status = ?, last_orchestration_error_code = 'ANALYSIS_ITEMS_FAILED',
+          finished_at = clock_timestamp(), updated_at = clock_timestamp()
+        WHERE id = ? AND status = 'FINALIZING'
+        """, partial ? "PARTIAL_FAILED" : "FAILED", executionId);
   }
 
   private CaptureProgress captureProgress(UUID executionId) {
