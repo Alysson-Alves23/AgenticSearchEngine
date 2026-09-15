@@ -351,4 +351,11 @@ public final class AnalysisReadModels {
       Integer recommended_count,
       Integer ranking_observation_count,
       Integer citation_support_count) {}
+  public record SourceObservation(UUID run_id, UUID consolidated_analysis_id, Integer source_index,
+      String url, List<UUID> owned_entity_ids, Boolean ownership_available) {}
+  public record DomainObservation(String hostname, Integer observation_count, List<UUID> run_ids,
+      List<String> citation_urls, List<UUID> configured_entity_owners, Integer owned_domain_observation_count,
+      List<SourceObservation> observations) {}
+  public record SourcesResponse(UUID snapshot_id, String observation_definition, List<DomainObservation> domains,
+      Integer unparseable_url_count) {}
 }

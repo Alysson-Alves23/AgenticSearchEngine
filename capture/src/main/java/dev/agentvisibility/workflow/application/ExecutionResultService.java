@@ -81,6 +81,12 @@ public class ExecutionResultService {
   public List<Comparison> comparisons(UUID u, UUID w, UUID e, String requestId) {
     return scopes(u,w,e).stream().map(s -> new Comparison(s, call(() -> analysis.snapshot(s.metricSnapshotId(), requestId)))).toList();
   }
+  public SourcesResponse sources(UUID u, UUID w, UUID e, UUID target, UUID protocol, String requestId) {
+    UUID snapshotId = snapshot(u,w,e,target,protocol);
+    var result = call(() -> analysis.sources(snapshotId, requestId));
+    requireIdentity(snapshotId, result.snapshot_id());
+    return result;
+  }
   private static void requireIdentity(UUID expected, UUID actual) {
     if (!expected.equals(actual)) throw new ApiException(502, "analysis", "Analysis result identity mismatch");
   }

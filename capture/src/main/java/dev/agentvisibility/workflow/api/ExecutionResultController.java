@@ -57,4 +57,11 @@ public class ExecutionResultController {
   public List<ExecutionResultRepository.Scope> scopes(@AuthenticationPrincipal AuthenticatedPrincipal principal, @PathVariable UUID workspaceId, @PathVariable UUID executionId) {
     return service.scopes(principal.userId(), workspaceId, executionId);
   }
+  @GetMapping("/sources")
+  public SourcesResponse sources(@AuthenticationPrincipal AuthenticatedPrincipal principal,
+      @PathVariable UUID workspaceId, @PathVariable UUID executionId,
+      @RequestParam(required=false) UUID targetId, @RequestParam(required=false) UUID protocolVariantId,
+      @RequestHeader(value="X-Request-ID", required=false) String correlation) {
+    return service.sources(principal.userId(), workspaceId, executionId, targetId, protocolVariantId, requestId(correlation));
+  }
 }

@@ -116,3 +116,19 @@ Five result service tests passed: cross-tenant rejection for every result route,
 exact snapshot/cursor forwarding, unpublished scope exclusion, unknown segment
 and foreign Run rejection. Typed client tests and focused verify passed. The sources
 route is the next milestone; real HTTP/database/browser audit remains unverified.
+
+## Milestone 6: source/domain observations
+
+Added internal and tenant-scoped Java sources endpoints over the exact published
+snapshot. Python derives normalized IDNA hostnames from citation URLs without
+HTTP requests, preserves complete URLs and records source index, Run and consolidated
+ID for each observation. Ownership uses exact domain or dot-delimited subdomain
+matching against the frozen, hash-validated AnalysisContext. Legacy observations
+without context explicitly report ownership_available=false. Counts are citation
+source entries, not a new share/KPI, and do not modify Citation Share or imply cause.
+
+Validation: 274 Python tests passed / 44 skipped; Ruff and mypy passed. Tests cover
+IDNA, trailing dots, malformed URLs, exact/subdomain matching and deceptive suffixes,
+plus frozen ownership and full URL preservation. Java result/client tests and focused
+verify passed; cross-tenant tests now include sources. Database/live/browser gates
+remain unverified.

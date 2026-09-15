@@ -72,6 +72,8 @@ from agent_visibility_analysis.api.snapshot_query_service import (
     SnapshotQueryService,
 )
 from agent_visibility_analysis.api.snapshot_router import router as snapshot_router
+from agent_visibility_analysis.api.source_router import router as source_router
+from agent_visibility_analysis.api.source_service import SourceQueryService
 from agent_visibility_analysis.jobs.runtime import (
     AnalysisRuntime,
     AnalysisRuntimeConfigurationError,
@@ -177,6 +179,7 @@ def create_app(
             MetricsService(ProbeAnalysisRepository(resolved_database.connection)),
             MetricSnapshotRepository(resolved_database.connection),
         )
+    application.state.source_query_service = SourceQueryService(resolved_snapshot_query_service, AnalysisContextRepository(lambda: resolved_database.connection()))
     application.state.logger = logger
 
     application.add_exception_handler(ApiError, handle_api_error)
@@ -263,6 +266,7 @@ def create_app(
 
     internal_auth = [Depends(require_internal_token)]
     application.include_router(snapshot_router, dependencies=internal_auth)
+    application.include_router(source_router, dependencies=internal_auth)
     application.include_router(run_router, dependencies=internal_auth)
     application.include_router(entity_router, dependencies=internal_auth)
     application.include_router(evidence_router, dependencies=internal_auth)

@@ -34,7 +34,8 @@ class ExecutionResultServiceTest {
         () -> service.brands(user,workspace,execution,null,null,"request"),
         () -> service.brand(user,workspace,execution,UUID.randomUUID(),"request"),
         () -> service.evidence(user,workspace,execution,null,null,25,null,"request"),
-        () -> service.comparisons(user,workspace,execution,"request"));
+        () -> service.comparisons(user,workspace,execution,"request"),
+        () -> service.sources(user,workspace,execution,null,null,"request"));
     for (var action : calls) assertThatThrownBy(action::run).isInstanceOf(ApiException.class);
     verifyNoInteractions(analysis, results);
   }

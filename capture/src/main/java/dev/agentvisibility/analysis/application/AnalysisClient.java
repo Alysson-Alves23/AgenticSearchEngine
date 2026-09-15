@@ -46,6 +46,8 @@ public interface AnalysisClient {
   AnalysisReadModels.EntityDetailResponse entity(UUID snapshotId, UUID entityId, String requestId);
   AnalysisReadModels.EvidenceHistoryResponse evidence(UUID snapshotId, int limit, String cursor, String requestId);
 
+  AnalysisReadModels.SourcesResponse sources(UUID snapshotId, String requestId);
+
   record AnalysisProfile(
       @JsonProperty("schema_version") String schemaVersion, List<String> analyzers) {}
 

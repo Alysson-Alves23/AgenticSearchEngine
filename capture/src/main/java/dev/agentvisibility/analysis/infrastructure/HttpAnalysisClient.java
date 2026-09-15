@@ -120,6 +120,11 @@ public class HttpAnalysisClient implements AnalysisClient {
     return get(snapshotPath(id) + "/evidence" + page(limit, cursor), requestId, AnalysisReadModels.EvidenceHistoryResponse.class);
   }
 
+  @Override
+  public AnalysisReadModels.SourcesResponse sources(UUID id, String requestId) {
+    return get(snapshotPath(id) + "/sources", requestId, AnalysisReadModels.SourcesResponse.class);
+  }
+
   private <T> T get(String path, String requestId, Class<T> responseType) {
     requireRequestId(requestId);
     requireEnabled(requestId);
