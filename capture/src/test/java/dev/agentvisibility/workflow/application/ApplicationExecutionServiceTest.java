@@ -128,6 +128,36 @@ class ApplicationExecutionServiceTest {
   }
 
   @Test
+  void estimatesValidatedMatrixWithoutCreatingOrSubmittingWork() {
+    var estimate = service.estimate(userId, workspaceId, request(3), 3);
+    assertThat(estimate.logicalSamples()).isEqualTo(24);
+    assertThat(estimate.estimatedCaptureRequests()).isEqualTo(24);
+    assertThat(estimate.maximumPossibleJudgeCalls()).isEqualTo(216);
+    org.mockito.Mockito.verifyNoInteractions(executions);
+  }
+
+  @Test
+  void crossTenantReadsDoNotDiscloseExecutionOrCallRepository() {
+    when(workspaces.access(userId, workspaceId, false)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.detail(userId, workspaceId, UUID.randomUUID()))
+        .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(404));
+    assertThatThrownBy(() -> service.list(userId, workspaceId, 0))
+        .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(404));
+    org.mockito.Mockito.verifyNoInteractions(executions);
+  }
+
+  @Test
+  void knownExecutionUuidFromAnotherWorkspaceIsNotDisclosed() {
+    var access = workspaces.access(userId, workspaceId, true);
+    when(workspaces.access(userId, workspaceId, false)).thenReturn(access);
+    var executionId = UUID.randomUUID();
+    when(executions.detail(workspaceId, executionId)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.detail(userId, workspaceId, executionId))
+        .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(404));
+    verify(executions).detail(workspaceId, executionId);
+  }
+
+  @Test
   void freezesCanonicalConfigurationAndExpandsQTimesTTimesVTimesRIdempotently()
       throws Exception {
     AtomicReference<ApplicationExecution> stored = new AtomicReference<>();

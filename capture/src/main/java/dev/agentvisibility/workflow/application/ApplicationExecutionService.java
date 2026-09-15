@@ -233,6 +233,45 @@ public class ApplicationExecutionService {
             items));
   }
 
+  public record ExecutionEstimate(int queries, int targets, int protocolVariants, int repetitions,
+      long logicalSamples, long estimatedCaptureRequests, long maximumPossibleJudgeCalls) {}
+
+  @Transactional
+  public ExecutionEstimate estimate(UUID userId, UUID workspaceId, CreateRequest request, int analysisMaxAttempts) {
+    validateRequest(request);
+    var access = workspaces.access(userId, workspaceId, true).orElseThrow(() -> ApiException.missing("workspaceId"));
+    requireWriter(access.role());
+    if (workspaces.entities(workspaceId).stream().filter(e -> e.role() == WorkspaceEntityRole.OWNED).count() != 1) {
+      throw ApiException.invalid("entities", "Exactly one active owned entity is required");
+    }
+    var queries = selected(request.workspaceQueryIds(), workspaces.queries(workspaceId), WorkspaceRepository.WorkspaceQuery::id, "workspaceQueryIds");
+    var targets = selected(request.targetIds(), workspaces.targets(workspaceId), WorkspaceRepository.Target::id, "targetIds");
+    var protocols = selected(request.protocolVariantIds(), workspaces.protocolVariants(workspaceId), WorkspaceRepository.ProtocolVariant::id, "protocolVariantIds");
+    preflightTargets(targets, protocols);
+    long samples = (long) queries.size() * targets.size() * protocols.size() * request.repetitions();
+    if (samples > MAX_LOGICAL_SAMPLES) throw ApiException.invalid("repetitions", "Execution exceeds the 1000 logical sample safety limit");
+    // Three semantic analyzers can each call a judge once in every durable item attempt.
+    return new ExecutionEstimate(queries.size(), targets.size(), protocols.size(), request.repetitions(),
+        samples, samples, Math.multiplyExact(samples, 3L * analysisMaxAttempts));
+  }
+
+  @Transactional(readOnly = true)
+  public ApplicationExecutionRepository.ExecutionDetail detail(UUID userId, UUID workspaceId, UUID executionId) {
+    requireReadAccess(userId, workspaceId);
+    return executions.detail(workspaceId, executionId).orElseThrow(() -> ApiException.missing("executionId"));
+  }
+
+  @Transactional(readOnly = true)
+  public List<ApplicationExecutionRepository.ExecutionDetail> list(UUID userId, UUID workspaceId, int page) {
+    requireReadAccess(userId, workspaceId);
+    if (page < 0 || page > 10000) throw ApiException.invalid("page", "Invalid page");
+    return executions.list(workspaceId, 50, page * 50);
+  }
+
+  private void requireReadAccess(UUID userId, UUID workspaceId) {
+    workspaces.access(userId, workspaceId, false).orElseThrow(() -> ApiException.missing("workspaceId"));
+  }
+
   private void preflightTargets(
       List<WorkspaceRepository.Target> targets,
       List<WorkspaceRepository.ProtocolVariant> protocols) {

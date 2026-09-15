@@ -73,3 +73,29 @@ Validation: 16 orchestrator tests and the typed HTTP client tests passed. Java
 verify with those focused tests packaged successfully. The PostgreSQL test now
 also checks duplicate scope publication and refuses premature completion; its
 runtime gate remains blocked by the unavailable database/Docker.
+
+## Milestone 4: public execution API
+
+Session-authenticated, CSRF-protected product routes:
+
+- POST /api/v1/workspaces/{workspaceId}/executions (Idempotency-Key required)
+- POST /api/v1/workspaces/{workspaceId}/executions/estimate
+- GET /api/v1/workspaces/{workspaceId}/executions?page=0 (50 per page)
+- GET /api/v1/workspaces/{workspaceId}/executions/{executionId}
+
+Creation accepts selected workspaceQueryIds, targetIds, protocolVariantIds,
+repetitions, locale and the existing complete analysisProfile. Java resolves the
+organization and immutable plan. Responses expose progress counters, timestamps
+and safe error codes without raw configuration or stack traces. Both reads first
+verify membership/workspace access and then restrict the execution by workspace.
+The estimate validates the selected configuration and provider capability gate,
+returns Q/T/V/R, logical samples, initial Capture requests and a conservative
+maximum of 3 semantic judge calls per sample per configured Analysis attempt.
+Technical Capture retries can increase actual requests; no monetary cost is quoted.
+
+Cancel and terminal Analysis retry are not offered. Existing in-flight provider
+calls continue; there is no cancellation button or misleading cancellation state.
+
+Validation: 7 service tests passed (including estimate without side effects and
+cross-workspace UUID non-disclosure); focused verify and packaging passed. HTTP
+and database end-to-end validation remain pending the PostgreSQL/Docker gate.

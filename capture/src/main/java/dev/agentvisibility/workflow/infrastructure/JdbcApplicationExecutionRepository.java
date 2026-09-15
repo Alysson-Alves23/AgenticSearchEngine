@@ -95,6 +95,32 @@ public class JdbcApplicationExecutionRepository implements ApplicationExecutionR
     return existing(value.workspaceId(), value.idempotencyKey()).orElseThrow();
   }
 
+  @Override
+  public Optional<ExecutionDetail> detail(UUID workspaceId, UUID executionId) {
+    return jdbc.query("SELECT * FROM app.executions WHERE workspace_id = ? AND id = ?",
+        this::detailRow, workspaceId, executionId).stream().findFirst();
+  }
+
+  @Override
+  public java.util.List<ExecutionDetail> list(UUID workspaceId, int limit, int offset) {
+    return jdbc.query("SELECT * FROM app.executions WHERE workspace_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+        this::detailRow, workspaceId, limit, offset);
+  }
+
+  private ExecutionDetail detailRow(ResultSet r, int row) throws SQLException {
+    return new ExecutionDetail(r.getObject("id", UUID.class), r.getObject("workspace_id", UUID.class),
+        ExecutionState.valueOf(r.getString("status")), r.getInt("logical_samples"), r.getInt("repetitions"),
+        new CaptureCounts(r.getInt("capture_queued"), r.getInt("capture_running"), r.getInt("capture_succeeded"), r.getInt("capture_failed")),
+        new AnalysisCounts(r.getInt("analysis_pending"), r.getInt("analysis_running"), r.getInt("analysis_succeeded"), r.getInt("analysis_failed")),
+        instant(r, "created_at"), instant(r, "queued_at"), instant(r, "started_at"), instant(r, "finished_at"),
+        r.getString("last_orchestration_error_code"));
+  }
+
+  private static java.time.Instant instant(ResultSet r, String column) throws SQLException {
+    var timestamp = r.getTimestamp(column);
+    return timestamp == null ? null : timestamp.toInstant();
+  }
+
   private ApplicationExecution execution(ResultSet result, int row) throws SQLException {
     return new ApplicationExecution(
         result.getObject("id", UUID.class),

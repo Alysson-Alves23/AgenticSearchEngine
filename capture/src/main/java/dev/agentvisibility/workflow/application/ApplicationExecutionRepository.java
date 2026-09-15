@@ -38,6 +38,16 @@ public interface ApplicationExecutionRepository {
       String targetSnapshotJson,
       String protocolVariantSnapshotJson) {}
 
+  record CaptureCounts(int queued, int running, int succeeded, int failed) {}
+  record AnalysisCounts(int pending, int running, int succeeded, int failed) {}
+  record ExecutionDetail(UUID id, UUID workspaceId, dev.agentvisibility.workflow.domain.ExecutionState status,
+      int logicalSamples, int repetitions, CaptureCounts capture, AnalysisCounts analysis,
+      Instant createdAt, Instant queuedAt, Instant startedAt, Instant finishedAt, String errorCode) {}
+
+  Optional<ExecutionDetail> detail(UUID workspaceId, UUID executionId);
+
+  List<ExecutionDetail> list(UUID workspaceId, int limit, int offset);
+
   void lockIdempotencyKey(UUID workspaceId, String idempotencyKey);
 
   Optional<ApplicationExecution> existing(UUID workspaceId, String idempotencyKey);
