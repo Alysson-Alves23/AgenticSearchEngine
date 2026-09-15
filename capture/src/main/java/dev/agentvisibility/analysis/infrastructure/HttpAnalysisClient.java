@@ -75,6 +75,12 @@ public class HttpAnalysisClient implements AnalysisClient {
         "/internal/v1/analysis/batches/" + batchId, requestId, AnalysisBatchDetail.class);
   }
 
+  @Override
+  public MetricSnapshotReference createMetricSnapshot(CreateMetricSnapshotCommand command, String requestId) {
+    requireCommand(command, "command");
+    return post("/internal/v1/analysis/metric-snapshots", command, requestId, MetricSnapshotReference.class);
+  }
+
   private <T> T get(String path, String requestId, Class<T> responseType) {
     requireRequestId(requestId);
     requireEnabled(requestId);

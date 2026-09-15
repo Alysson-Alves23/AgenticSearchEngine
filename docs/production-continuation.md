@@ -38,3 +38,21 @@ Validation on 2026-09-15:
 **Gate BLOCKED:** PostgreSQL/Docker runtime validation. Milestone 1 is implemented
 but is not claimed fully validated. Production remains blocked; later milestones
 and the real provider/browser proof remain required.
+
+## Milestone 2: metric snapshot command boundary
+
+`POST /internal/v1/analysis/metric-snapshots` requires the internal Bearer token
+and an explicit, nonempty, duplicate-free `consolidated_analysis_ids` list
+(maximum 1000). It loads and validates each exact consolidated document through
+MetricsService. Scope identity includes source IDs/hashes, calculator and version,
+and schema version. Existing snapshots are integrity checked and reused before
+calculation; concurrent inserts use the existing repository uniqueness constraint.
+The response returns the exact snapshot ID, scope hash, version metadata and IDs.
+No analytical formulas changed and no provider calls are made by this command.
+
+Java exposes `CreateMetricSnapshotCommand` and `MetricSnapshotReference` through
+the existing authenticated, correlated HTTP client. POST is not implicitly retried.
+
+Validation: Python full suite 266 passed / 44 skipped, Ruff and mypy passed;
+Java focused client/orchestrator verify and JAR packaging passed. Database and
+live tests remain blocked as described above. The skipped tests are not live proof.

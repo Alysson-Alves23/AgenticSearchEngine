@@ -59,6 +59,9 @@ class MetricsService:
         self._calculator = calculator or MetricsCalculator()
 
     def calculate(self, scope: MetricScope) -> MetricSnapshot:
+        return self._calculator.calculate(self.resolve_inputs(scope))
+
+    def resolve_inputs(self, scope: MetricScope) -> list[ConsolidatedMetricInput]:
         inputs: list[ConsolidatedMetricInput] = []
         for analysis_id in scope.consolidated_analysis_ids:
             persisted = self._analysis_repository.find(analysis_id)
@@ -104,7 +107,7 @@ class MetricsService:
                     document=document,
                 )
             )
-        return self._calculator.calculate(inputs)
+        return inputs
 
     def calculate_and_persist(self, scope: MetricScope) -> UUID:
         if self._snapshot_repository is None:

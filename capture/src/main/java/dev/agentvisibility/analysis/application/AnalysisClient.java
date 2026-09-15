@@ -18,6 +18,27 @@ public interface AnalysisClient {
   AnalysisBatchSummary retryBatch(
       UUID batchId, RetryAnalysisBatchCommand command, String requestId);
 
+  MetricSnapshotReference createMetricSnapshot(CreateMetricSnapshotCommand command, String requestId);
+
+  record CreateMetricSnapshotCommand(
+      @JsonProperty("consolidated_analysis_ids") List<UUID> consolidatedAnalysisIds) {
+    public CreateMetricSnapshotCommand {
+      consolidatedAnalysisIds = List.copyOf(consolidatedAnalysisIds);
+      if (consolidatedAnalysisIds.isEmpty()
+          || new java.util.HashSet<>(consolidatedAnalysisIds).size() != consolidatedAnalysisIds.size()) {
+        throw new IllegalArgumentException("Metric scope must be explicit, nonempty and distinct");
+      }
+    }
+  }
+
+  record MetricSnapshotReference(
+      @JsonProperty("metric_snapshot_id") UUID metricSnapshotId,
+      @JsonProperty("scope_sha256") String scopeSha256,
+      @JsonProperty("schema_version") String schemaVersion,
+      String calculator,
+      @JsonProperty("calculator_version") String calculatorVersion,
+      @JsonProperty("consolidated_analysis_ids") List<UUID> consolidatedAnalysisIds) {}
+
   record AnalysisProfile(
       @JsonProperty("schema_version") String schemaVersion, List<String> analyzers) {}
 

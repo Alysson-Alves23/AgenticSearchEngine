@@ -54,6 +54,10 @@ from agent_visibility_analysis.api.evidence_query_service import (
 from agent_visibility_analysis.api.evidence_router import router as evidence_router
 from agent_visibility_analysis.api.internal_auth import require_internal_token
 from agent_visibility_analysis.api.logging import configure_logging
+from agent_visibility_analysis.api.metric_command_router import MetricCommands
+from agent_visibility_analysis.api.metric_command_router import (
+    router as metric_command_router,
+)
 from agent_visibility_analysis.api.models import HealthResponse
 from agent_visibility_analysis.api.pagination import InvalidCursorError
 from agent_visibility_analysis.api.read_repository import AnalysisReadRepository
@@ -73,9 +77,13 @@ from agent_visibility_analysis.jobs.runtime import (
     AnalysisRuntimeConfigurationError,
     build_analysis_runtime,
 )
+from agent_visibility_analysis.metrics.commands import MetricSnapshotCommands
+from agent_visibility_analysis.metrics.repository import MetricSnapshotRepository
+from agent_visibility_analysis.metrics.service import MetricsService
 from agent_visibility_analysis.probe_analysis.context_repository import (
     AnalysisContextRepository,
 )
+from agent_visibility_analysis.probe_analysis.repository import ProbeAnalysisRepository
 
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -91,6 +99,7 @@ def create_app(
     evidence_query_service: EvidenceQueryService | None = None,
     analysis_batch_commands: AnalysisBatchCommands | None = None,
     analysis_context_commands: AnalysisContextCommands | None = None,
+    metric_snapshot_commands: MetricCommands | None = None,
 ) -> FastAPI:
     resolved_settings = settings or ApiSettings()
     resolved_database = database or build_database(resolved_settings)
@@ -162,6 +171,12 @@ def create_app(
     application.state.analysis_context_commands = (
         resolved_analysis_context_commands
     )
+    application.state.metric_snapshot_commands = metric_snapshot_commands
+    if metric_snapshot_commands is None and resolved_settings.database_url_value() is not None:
+        application.state.metric_snapshot_commands = MetricSnapshotCommands(
+            MetricsService(ProbeAnalysisRepository(resolved_database.connection)),
+            MetricSnapshotRepository(resolved_database.connection),
+        )
     application.state.logger = logger
 
     application.add_exception_handler(ApiError, handle_api_error)
@@ -253,6 +268,7 @@ def create_app(
     application.include_router(evidence_router, dependencies=internal_auth)
     application.include_router(command_router)
     application.include_router(context_command_router)
+    application.include_router(metric_command_router)
 
     return application
 

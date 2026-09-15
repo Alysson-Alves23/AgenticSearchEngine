@@ -57,6 +57,25 @@ class HttpAnalysisClientTest {
   }
 
   @Test
+  void createsExactMetricScopeThroughAuthenticatedBoundary() {
+    AtomicReference<String> body = new AtomicReference<>();
+    AtomicReference<String> auth = new AtomicReference<>();
+    server.createContext("/internal/v1/analysis/metric-snapshots", exchange -> {
+      body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+      auth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+      reply(exchange, 201, json.write(new dev.agentvisibility.analysis.application.AnalysisClient.MetricSnapshotReference(
+          BATCH_ID, "a".repeat(64), "1.0", "visibility-metrics", "1.0.0", List.of(RUN_ID))));
+    });
+    var result = client(1).createMetricSnapshot(
+        new dev.agentvisibility.analysis.application.AnalysisClient.CreateMetricSnapshotCommand(List.of(RUN_ID)),
+        "metric-command");
+    assertThat(result.metricSnapshotId()).isEqualTo(BATCH_ID);
+    assertThat(result.consolidatedAnalysisIds()).containsExactly(RUN_ID);
+    assertThat(json.tree(body.get()).path("consolidated_analysis_ids").get(0).asText()).isEqualTo(RUN_ID.toString());
+    assertThat(auth.get()).isEqualTo("Bearer " + TOKEN);
+  }
+
+  @Test
   void createsBatchWithTypedSnakeCaseContractAndCorrelationHeaders() {
     AtomicReference<String> method = new AtomicReference<>();
     AtomicReference<String> authorization = new AtomicReference<>();

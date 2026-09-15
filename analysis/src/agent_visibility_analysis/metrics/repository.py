@@ -89,6 +89,17 @@ class MetricSnapshotRepository:
             )
         return existing[0]
 
+    def find_by_scope(self, scope_hash: str) -> PersistedMetricSnapshot | None:
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id FROM analysis.metric_snapshots WHERE scope_sha256 = %s LIMIT 2",
+                (scope_hash,),
+            )
+            rows = cursor.fetchall()
+        if len(rows) > 1:
+            raise ValueError("Conflicting metric documents for one calculator scope")
+        return self.find(rows[0][0]) if rows else None
+
     def find(self, snapshot_id: UUID) -> PersistedMetricSnapshot | None:
         """Return one persisted snapshot without recomputing its metrics."""
 
