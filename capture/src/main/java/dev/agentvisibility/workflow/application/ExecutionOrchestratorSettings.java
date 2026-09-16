@@ -1,4 +1,4 @@
-package dev.agentvisibility.workflow.infrastructure;
+package dev.agentvisibility.workflow.application;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;

@@ -76,16 +76,26 @@ class SessionRestartIntegrationTest {
   }
 
   private ConfigurableApplicationContext application() {
-    return new SpringApplicationBuilder(CaptureApplication.class)
-        .properties(
-            "server.address=127.0.0.1",
-            "server.port=0",
-            "spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-            "spring.datasource.username=" + POSTGRES.getUsername(),
-            "spring.datasource.password=" + POSTGRES.getPassword(),
-            "capture.worker-enabled=false",
-            "logging.level.root=WARN")
-        .run();
+    String previousServerPort = System.getProperty("server.port");
+    System.setProperty("server.port", "0");
+    try {
+      return new SpringApplicationBuilder(CaptureApplication.class)
+          .run(
+              "--server.address=127.0.0.1",
+              "--server.port=0",
+              "--spring.profiles.active=test",
+              "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+              "--spring.datasource.username=" + POSTGRES.getUsername(),
+              "--spring.datasource.password=" + POSTGRES.getPassword(),
+              "--capture.worker-enabled=false",
+              "--logging.level.root=WARN");
+    } finally {
+      if (previousServerPort == null) {
+        System.clearProperty("server.port");
+      } else {
+        System.setProperty("server.port", previousServerPort);
+      }
+    }
   }
 
   private URI base(ConfigurableApplicationContext application) {

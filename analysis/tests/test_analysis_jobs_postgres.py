@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
+
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.jobs.model import AnalysisJobState
@@ -33,7 +35,6 @@ from agent_visibility_analysis.probe_analysis.pipeline import (
 from agent_visibility_analysis.probe_analysis.repository import (
     ProbeAnalysisRepository,
 )
-from fastapi.testclient import TestClient
 
 RUN_1 = UUID("10000000-0000-0000-0000-000000000061")
 RUN_2 = UUID("10000000-0000-0000-0000-000000000062")

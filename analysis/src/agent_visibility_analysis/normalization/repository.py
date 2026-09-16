@@ -7,9 +7,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import orjson
+from psycopg.types.json import Jsonb
+
 from agent_visibility_analysis.normalization.model import NormalizedProbe
 from agent_visibility_analysis.persistence import ConnectionFactory
-from psycopg.types.json import Jsonb
 
 
 class NormalizationConflictError(RuntimeError):

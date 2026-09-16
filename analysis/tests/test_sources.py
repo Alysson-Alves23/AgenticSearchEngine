@@ -4,6 +4,8 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from test_metrics import HUBSPOT_ID, _document
+
 from agent_visibility_analysis.api.source_service import (
     SourceQueryService,
     citation_hostname,
@@ -18,7 +20,6 @@ from agent_visibility_analysis.probe_analysis.model import (
     CitationSourceObservation,
     EntityDefinition,
 )
-from test_metrics import HUBSPOT_ID, _document
 
 
 @pytest.mark.parametrize("url,hostname", [

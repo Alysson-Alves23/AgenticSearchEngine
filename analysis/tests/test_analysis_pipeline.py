@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 
 import orjson
 import pytest
+from pydantic import ValidationError
+
 from agent_visibility_analysis.normalization.model import (
     NormalizedCitation,
     NormalizedCitationSupport,
@@ -57,7 +59,6 @@ from agent_visibility_analysis.probe_analysis.repository import (
     AnalysisExecutionIdentity,
     PersistedProbeAnalysis,
 )
-from pydantic import ValidationError
 
 RUN_ID = UUID("10000000-0000-0000-0000-000000000001")
 CONTEXT_ID = UUID("20000000-0000-0000-0000-000000000001")

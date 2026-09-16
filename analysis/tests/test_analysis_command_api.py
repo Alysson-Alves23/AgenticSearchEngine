@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from fastapi.testclient import TestClient
+
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.jobs.model import (
@@ -15,7 +17,6 @@ from agent_visibility_analysis.probe_analysis.pipeline import (
     AnalysisContextReference,
     AnalysisPipelineProfile,
 )
-from fastapi.testclient import TestClient
 
 BATCH_ID = UUID("20000000-0000-0000-0000-000000000071")
 RETRY_BATCH_ID = UUID("20000000-0000-0000-0000-000000000072")

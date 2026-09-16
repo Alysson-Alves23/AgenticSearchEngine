@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 import pytest
+
 from agent_visibility_analysis.normalization.model import (
     NormalizationProvenance,
     NormalizationStatus,

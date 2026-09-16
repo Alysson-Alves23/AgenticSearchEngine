@@ -4,6 +4,7 @@ import dev.agentvisibility.provider.application.ProviderCapabilityRepository;
 import dev.agentvisibility.provider.domain.ExecutionTarget;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,7 +78,7 @@ public class JdbcProviderCapabilityRepository implements ProviderCapabilityRepos
         value.validatedNormalizer(),
         value.validatedNormalizerVersion(),
         value.validatedNormalizedSchemaVersion(),
-        value.liveValidatedAt(),
+        value.liveValidatedAt() == null ? null : Timestamp.from(value.liveValidatedAt()),
         value.validationReference());
   }
 

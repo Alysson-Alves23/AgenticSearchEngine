@@ -49,6 +49,7 @@ class AuthenticationIntegrationTest {
   @BeforeEach
   void clearIdentityState() {
     jdbc.execute("TRUNCATE app.users CASCADE");
+    jdbc.execute("TRUNCATE app.spring_session CASCADE");
   }
 
   @Test
@@ -118,6 +119,21 @@ class AuthenticationIntegrationTest {
         .andExpect(jsonPath("$.detail").value("Invalid email or password"));
 
     http.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void requestCorrelationIsReturnedAndInvalidInputIsReplaced() throws Exception {
+    http.perform(get("/api/v1/auth/csrf").header("X-Request-ID", "smoke-request-71"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Request-ID", "smoke-request-71"));
+
+    http.perform(get("/api/v1/auth/csrf").header("X-Request-ID", "bad value"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header()
+                .string(
+                    "X-Request-ID",
+                    org.hamcrest.Matchers.matchesPattern("[a-f0-9-]{36}")));
   }
 
   @Test

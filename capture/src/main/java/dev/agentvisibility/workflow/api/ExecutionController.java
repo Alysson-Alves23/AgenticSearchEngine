@@ -3,7 +3,7 @@ package dev.agentvisibility.workflow.api;
 import dev.agentvisibility.identity.application.AuthenticatedPrincipal;
 import dev.agentvisibility.workflow.application.ApplicationExecutionService;
 import dev.agentvisibility.workflow.application.ApplicationExecutionRepository.ExecutionDetail;
-import dev.agentvisibility.workflow.infrastructure.ExecutionOrchestratorSettings;
+import dev.agentvisibility.workflow.application.ExecutionOrchestratorSettings;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;

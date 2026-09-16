@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+
 from agent_visibility_analysis.normalization.capture_repository import (
     CaptureEvidenceRepository,
 )

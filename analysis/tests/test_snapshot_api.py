@@ -3,6 +3,17 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from api_test_data import (
+    MemoryAnalysisReadRepository,
+    consolidated_document,
+    persisted_consolidated,
+    persisted_snapshot,
+    three_snapshot_repository,
+    uuid_from_int,
+)
+from fastapi.testclient import TestClient
+from test_api_foundation import AUTH_HEADERS, FakeDatabase, settings
+
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.snapshot_query_service import (
     ReadModelIntegrityError,
@@ -19,16 +30,6 @@ from agent_visibility_analysis.probe_analysis.model import (
     AnalysisComponentReference,
     ConsolidatedProbeAnalysis,
 )
-from api_test_data import (
-    MemoryAnalysisReadRepository,
-    consolidated_document,
-    persisted_consolidated,
-    persisted_snapshot,
-    three_snapshot_repository,
-    uuid_from_int,
-)
-from fastapi.testclient import TestClient
-from test_api_foundation import AUTH_HEADERS, FakeDatabase, settings
 
 
 def client_for(repository: MemoryAnalysisReadRepository) -> TestClient:

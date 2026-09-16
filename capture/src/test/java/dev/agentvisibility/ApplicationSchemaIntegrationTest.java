@@ -53,6 +53,7 @@ class ApplicationSchemaIntegrationTest {
             "execution_metric_snapshots",
             "executions",
             "organization_memberships",
+            "organization_usage_limits",
             "organizations",
             "provider_model_capabilities",
             "spring_session",

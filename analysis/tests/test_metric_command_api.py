@@ -3,6 +3,9 @@ from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi.testclient import TestClient
+from test_metrics import HUBSPOT_ID, MemoryAnalysisStore, _document, _input
+
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.metrics.commands import MetricSnapshotCommands
@@ -12,8 +15,6 @@ from agent_visibility_analysis.metrics.model import (
 )
 from agent_visibility_analysis.metrics.repository import PersistedMetricSnapshot
 from agent_visibility_analysis.metrics.service import MetricsService
-from fastapi.testclient import TestClient
-from test_metrics import HUBSPOT_ID, MemoryAnalysisStore, _document, _input
 
 
 class SnapshotStore:

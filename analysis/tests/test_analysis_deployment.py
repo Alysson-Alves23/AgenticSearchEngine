@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Self
 
 import pytest
+
 from agent_visibility_analysis import deployment
 from agent_visibility_analysis.api import __main__ as api_main
 from agent_visibility_analysis.api import healthcheck

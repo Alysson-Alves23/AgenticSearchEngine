@@ -5,6 +5,7 @@ import threading
 from contextlib import nullcontext
 
 import pytest
+
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.jobs.runner import run_worker
 from agent_visibility_analysis.jobs.runtime import (

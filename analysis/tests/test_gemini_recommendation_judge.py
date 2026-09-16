@@ -9,6 +9,7 @@ from urllib.error import HTTPError
 from uuid import UUID
 
 import pytest
+
 from agent_visibility_analysis.normalization.model import ProbeEvidence
 from agent_visibility_analysis.normalization.service import (
     ProbeNormalizationService,

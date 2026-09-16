@@ -186,6 +186,13 @@ Runs preservam snapshots, referências, modelos solicitado/reportado, usage obse
 
 `/actuator/health` verifica aplicação e PostgreSQL; erro de migration impede a inicialização. `/actuator/metrics` expõe fila, workers, outcomes e duração. Logs JSON incluem job/run/attempt, nunca payloads ou credenciais. Não há stack externa de métricas.
 
+Cada resposta HTTP do Java devolve `X-Request-ID`. Um identificador fornecido pelo
+cliente só é aceito quando está no formato limitado do contrato; caso contrário,
+o serviço gera um UUID. O mesmo identificador aparece no log estruturado
+`request_completed`, junto de método, rota, status e duração, sem corpo ou
+credencial. A Analysis mantém a mesma correlação nas chamadas internas e
+responde com `X-Request-ID` próprio.
+
 Configurações `capture.*` podem ser substituídas por variáveis Spring (`CAPTURE_CONCURRENCY`, `CAPTURE_STARTS_PER_MINUTE`, `CAPTURE_TIMEOUT_SECONDS`, `CAPTURE_MAX_ATTEMPTS`, `CAPTURE_WORKER_ENABLED`). Perfis adicionais de credencial podem ser definidos em configuração externa `capture.credentials.<perfil>`. O endpoint OpenAI pertence à configuração operacional do serviço, nunca ao corpo de um probe.
 
 ## Desligar

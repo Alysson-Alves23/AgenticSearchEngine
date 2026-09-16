@@ -5,6 +5,8 @@ from uuid import UUID
 
 import psycopg
 import pytest
+from run_api_test_data import RESPONSE_TEXT, run_fixture
+
 from agent_visibility_analysis.metrics.calculator import (
     ConsolidatedMetricInput,
     MetricsCalculator,
@@ -36,7 +38,6 @@ from agent_visibility_analysis.probe_analysis.repository import (
     AnalysisDocument,
     ProbeAnalysisRepository,
 )
-from run_api_test_data import RESPONSE_TEXT, run_fixture
 
 MODEL_BY_TYPE: dict[str, type[AnalysisDocument]] = {
     "entity_mention": ProbeAnalysis,

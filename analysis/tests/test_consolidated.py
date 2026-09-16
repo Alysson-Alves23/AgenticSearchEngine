@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import orjson
 import pytest
+
 from agent_visibility_analysis.normalization.model import NormalizationStatus
 from agent_visibility_analysis.probe_analysis.consolidated import (
     ConsolidatedProbeIntegrityError,

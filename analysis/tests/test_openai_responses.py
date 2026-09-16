@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from agent_visibility_analysis.normalization.openai.responses import (
     OpenAiResponsesNormalizer,
 )

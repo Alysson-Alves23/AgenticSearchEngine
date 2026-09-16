@@ -211,7 +211,7 @@ class CaptureIntegrationTest {
                     "displayName",
                     "Capture Test",
                     "organizationName",
-                    "Capture Test Organization"),
+                    "Capture Test Organization " + suffix),
                 headers),
             String.class);
     assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -254,7 +254,7 @@ class CaptureIntegrationTest {
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-        .isEqualTo(6);
+        .isEqualTo(11);
     assertThat(http.getForEntity("/actuator/health", String.class).getStatusCode())
         .isEqualTo(HttpStatus.OK);
     Browser browser = browser();

@@ -6,6 +6,8 @@ from typing import cast
 from uuid import UUID
 
 import pytest
+from fastapi.testclient import TestClient
+
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.jobs.runtime import AnalysisRuntime
@@ -25,7 +27,6 @@ from agent_visibility_analysis.probe_analysis.pipeline import AnalysisPipelinePr
 from agent_visibility_analysis.probe_analysis.repository import (
     ProbeAnalysisRepository,
 )
-from fastapi.testclient import TestClient
 
 RUN_ID = UUID("10000000-0000-0000-0000-000000000061")
 HUBSPOT_ID = UUID("70000000-0000-0000-0000-000000000071")

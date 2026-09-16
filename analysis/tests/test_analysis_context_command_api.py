@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from fastapi.testclient import TestClient
+
 from agent_visibility_analysis.api.app import create_app
 from agent_visibility_analysis.api.config import ApiSettings
 from agent_visibility_analysis.probe_analysis.context_repository import (
@@ -11,7 +13,6 @@ from agent_visibility_analysis.probe_analysis.context_repository import (
     PersistedAnalysisContext,
 )
 from agent_visibility_analysis.probe_analysis.model import AnalysisContext
-from fastapi.testclient import TestClient
 
 CONTEXT_ID = UUID("40000000-0000-0000-0000-000000000081")
 ENTITY_ID = UUID("50000000-0000-0000-0000-000000000081")
