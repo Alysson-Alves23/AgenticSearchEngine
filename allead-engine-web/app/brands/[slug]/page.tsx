@@ -1,13 +1,5 @@
-import { BrandDetail } from "@/components/brand-detail";
-import { brands } from "@/lib/mock-data";
+import { ProductionApp } from "@/components/production-app";
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return brands.map((brand) => ({ slug: brand.slug }));
-}
-
-export default async function BrandDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  return <BrandDetail slug={slug}/>;
+export default function BrandDetailPage() {
+  return <ProductionApp initialTab="Brands" />;
 }
