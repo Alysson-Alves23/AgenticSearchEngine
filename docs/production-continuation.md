@@ -157,3 +157,12 @@ PostgreSQL integration assertion for reservation idempotency, concurrent budget
 contention and rollback. That gate is still BLOCKED by unavailable Docker/database.
 Unknown-dispatch reservations require operational reconciliation from evidence;
 no automatic refund is claimed for ambiguous paid work.
+
+## Milestone 8a: frontend dependency security
+
+npm audit reported critical Next.js advisories GHSA-p293-qw3h-jr36 and
+GHSA-2xp9-vwfh-vxw4 against 16.3.2. Verified the upstream advisories and registry;
+updated Next and eslint-config-next to 16.3.5. The initial npm ci exposed inconsistent
+optional dependency entries; a fresh lockfile resolution fixed reproducibility.
+Final npm ci, lint, build and npm audit --omit=dev passed, with zero vulnerabilities.
+This validates the dependency update only; the runtime UI replacement follows.
