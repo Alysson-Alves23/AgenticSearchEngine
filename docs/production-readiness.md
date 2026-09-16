@@ -111,3 +111,38 @@ them as success.
 
 Until those gates are proven, the product status is `PARTIAL`, not production
 ready.
+
+## Milestone verification — 2026-09-16
+
+The following release gates were executed against the current repository and
+local production-like Docker topology. This addendum supersedes the historical
+baseline status above for the gates listed here; the earlier audit remains as
+the record of the state before this milestone.
+
+| GATE | RESULT | EVIDENCE |
+| --- | --- | --- |
+| Gemini live smoke | `PASS` | Real Gemini `gemini-3.1-flash-lite` Capture smoke returned `RESPONSE`; the complete product execution completed with one logical sample, one Capture success, one Analysis success, and a persisted metric snapshot. |
+| Security and production topology | `PASS` locally | `docker compose config --quiet` passed; one-command `up -d --build --wait` brought up healthy PostgreSQL, Capture, analysis migration, analysis API, worker, and web services. Security integration tests cover CSRF, authentication, roles, tenant isolation, secure headers, and persistent sessions. Public HTTPS, WAF, and external secret injection remain unverified. |
+| CI | `PASS` locally / `READY` in repository | `.github/workflows/ci.yml` tracks Python, Java, web, and full-stack E2E jobs. Local equivalents passed: Python suite/lint/type check, Java Maven verification, web `npm ci`/lint/build, and deterministic browser E2E. A hosted GitHub Actions run was not executed in this environment. |
+| Observability | `PASS` locally | Java emits structured `request_completed` logs with a validated `X-Request-ID`, HTTP method/path/status, and duration; invalid IDs are replaced safely and secrets/bodies are excluded. Runtime verification returned the correlation header and matching JSON log. |
+| Performance 100/500/1000 | `PASS` | Fake-provider production-like benchmark completed all sizes with exact request/correctness counts: 100 in 6.173s, 500 in 20.302s, and 1000 in 34.547s; every execution reached `COMPLETED`. These are local Docker measurements, not an SLO or public-capacity claim. |
+| Backup/restore | `PASS` for database integrity | `infra/scripts/backup-restore.ps1 -Mode verify` created and restored a custom-format PostgreSQL dump, matched 37 table counts and the public run/execution fingerprints, and passed the append-only immutability check. The dump is retained locally under `.tmp/backups`. Application cutover on the restored database and encrypted off-host retention remain unverified. |
+| OpenAI live smoke | `BLOCKED` | `OPENAI_API_KEY` is present locally, but `OPENAI_MODEL` is empty. No model was invented and no provider capability was enabled without a real validation. |
+| Release | `BLOCKED` | The repository and local gates are committed/pushed after deterministic validation, but final release is held by the OpenAI model configuration and the unverified hosted CI/public HTTPS deployment evidence above. |
+
+### Reproducible operational commands
+
+```powershell
+# Production-like local topology
+docker compose --env-file .env -f infra/docker-compose.yml --profile app up -d --build --wait
+
+# Database backup and restore verification
+pwsh ./infra/scripts/backup-restore.ps1 -Mode verify
+
+# Deterministic capacity matrix (100, 500, 1000)
+pwsh ./infra/scripts/benchmark-performance.ps1
+```
+
+The live smoke script accepts `-Provider gemini` or `-Provider openai` and
+requires the corresponding configured model and capability validation; it does
+not bypass the provider gate or print credentials.
