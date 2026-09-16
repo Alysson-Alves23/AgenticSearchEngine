@@ -1,0 +1,165 @@
+name: agenticsearchengine-e2e
+
+services:
+  postgres:
+    image: postgres:17.11
+    environment:
+      POSTGRES_DB: agent_visibility_e2e
+      POSTGRES_USER: capture
+      POSTGRES_PASSWORD: capture_e2e
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${E2E_DB_PORT:-55435}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  fake-provider:
+    build:
+      context: ..
+      dockerfile: infra/e2e/fake-provider/Dockerfile
+    network_mode: service:capture
+    depends_on:
+      capture:
+        condition: service_started
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=2)"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  capture:
+    build:
+      context: ..
+      dockerfile: capture/Dockerfile
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: 8085
+      DB_URL: jdbc:postgresql://postgres:5432/agent_visibility_e2e
+      DB_USERNAME: capture
+      DB_PASSWORD: capture_e2e
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/e2e
+      SESSION_COOKIE_SECURE: "false"
+      OPENAI_API_KEY: ""
+      GEMINI_API_KEY: e2e-fake-key
+      CAPTURE_GEMINI_ENDPOINT: http://127.0.0.1:8088/v1beta/models
+      CAPTURE_RUNTIME_BUILD: e2e
+      ANALYSIS_SERVICE_ENABLED: "true"
+      ANALYSIS_SERVICE_URL: http://analysis-api:8090
+      ANALYSIS_INTERNAL_TOKEN: e2e-internal-token
+      EXECUTION_ORCHESTRATOR_ENABLED: "true"
+      EXECUTION_ORCHESTRATOR_POLL_MS: 250
+      EXECUTION_ORCHESTRATOR_STEPS_PER_POLL: 25
+      EXECUTION_ORCHESTRATOR_MAX_ATTEMPTS: 3
+      EXECUTION_ORCHESTRATOR_INITIAL_RETRY_DELAY: 250ms
+      EXECUTION_ORCHESTRATOR_MAX_RETRY_DELAY: 2s
+      CAPTURE_WORKER_ENABLED: "true"
+      CAPTURE_CONCURRENCY: 2
+      CAPTURE_POLL_MS: 250
+      CAPTURE_TIMEOUT_SECONDS: 30
+    ports:
+      - "127.0.0.1:${E2E_JAVA_PORT:-18085}:8085"
+      - "127.0.0.1:${E2E_FAKE_PROVIDER_PORT:-18088}:8088"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  analysis-migrate:
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    command: ["python", "-m", "agent_visibility_analysis.deployment", "migrate"]
+    environment:
+      ANALYSIS_MIGRATION_DATABASE_URL: postgresql://capture:capture_e2e@postgres:5432/agent_visibility_e2e
+      ANALYSIS_RUNTIME_USER: analysis_runtime
+      ANALYSIS_RUNTIME_PASSWORD: analysis_runtime_e2e
+      ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS: "180"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      capture:
+        condition: service_started
+    restart: "no"
+
+  analysis-api:
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    init: true
+    environment:
+      ANALYSIS_DATABASE_URL: postgresql://analysis_runtime:analysis_runtime_e2e@postgres:5432/agent_visibility_e2e
+      ALLEAD_ENGINE_API_HOST: 0.0.0.0
+      ALLEAD_ENGINE_API_PORT: 8090
+      ANALYSIS_DATABASE_POOL_MIN_SIZE: 1
+      ANALYSIS_DATABASE_POOL_MAX_SIZE: 5
+      ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS: 5
+      ANALYSIS_INTERNAL_TOKEN: e2e-internal-token
+      ANALYSIS_JUDGE_PROVIDER: gemini
+      ANALYSIS_JUDGE_MODEL: e2e-gemini
+      ANALYSIS_JUDGE_TIMEOUT_SECONDS: 15
+      ANALYSIS_GEMINI_ENDPOINT: http://capture:8088/v1beta/models
+      GEMINI_API_KEY: e2e-fake-key
+    ports:
+      - "127.0.0.1:${E2E_ANALYSIS_PORT:-18090}:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake-provider:
+        condition: service_healthy
+      analysis-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-m", "agent_visibility_analysis.api.healthcheck"]
+      interval: 2s
+      timeout: 5s
+      start_period: 5s
+      retries: 30
+    restart: unless-stopped
+
+  analysis-worker:
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    command: ["python", "-m", "agent_visibility_analysis.jobs"]
+    init: true
+    environment:
+      ANALYSIS_DATABASE_URL: postgresql://analysis_runtime:analysis_runtime_e2e@postgres:5432/agent_visibility_e2e
+      ANALYSIS_DATABASE_POOL_MIN_SIZE: 1
+      ANALYSIS_DATABASE_POOL_MAX_SIZE: 5
+      ANALYSIS_DATABASE_POOL_TIMEOUT_SECONDS: 5
+      ANALYSIS_JUDGE_PROVIDER: gemini
+      ANALYSIS_JUDGE_MODEL: e2e-gemini
+      ANALYSIS_JUDGE_TIMEOUT_SECONDS: 15
+      ANALYSIS_GEMINI_ENDPOINT: http://capture:8088/v1beta/models
+      ANALYSIS_WORKER_ID: analysis-worker-e2e
+      ANALYSIS_WORKER_LEASE_SECONDS: 30
+      ANALYSIS_WORKER_HEARTBEAT_SECONDS: 5
+      ANALYSIS_WORKER_POLL_SECONDS: 0.25
+      GEMINI_API_KEY: e2e-fake-key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake-provider:
+        condition: service_healthy
+      analysis-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: allead-engine-web/Dockerfile.e2e
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      JAVA_API_URL: http://capture:8085
+    ports:
+      - "127.0.0.1:${E2E_WEB_PORT:-13000}:3000"
+    depends_on:
+      capture:
+        condition: service_started

@@ -43,4 +43,6 @@ __pycache__/
 .pytest_cache/
 analysis/build/
 analysis/dist/
+allead-engine-web/e2e-artifacts/
+allead-engine-web/e2e-results.json
 /.tmp/

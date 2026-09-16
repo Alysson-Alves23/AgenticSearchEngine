@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -27,6 +28,7 @@ public class HttpAnalysisClient implements AnalysisClient {
   private final HttpClient client;
   private final Sleeper sleeper;
 
+  @Autowired
   public HttpAnalysisClient(AnalysisServiceSettings settings, Json json) {
     this(
         settings,
