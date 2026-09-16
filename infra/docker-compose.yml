@@ -33,12 +33,11 @@ services:
       ANALYSIS_SERVICE_URL: http://analysis-api:8090
       ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
       EXECUTION_ORCHESTRATOR_ENABLED: "true"
+      LEGACY_CAPTURE_ENDPOINTS_ENABLED: ${LEGACY_CAPTURE_ENDPOINTS_ENABLED:-false}
     ports:
       - "127.0.0.1:${SERVER_PORT:-8085}:8085"
     depends_on:
       postgres:
-        condition: service_healthy
-      analysis-api:
         condition: service_healthy
   analysis-migrate:
     profiles: [app, analysis]
@@ -102,6 +101,8 @@ services:
       dockerfile: analysis/Dockerfile
     command: ["python", "-m", "agent_visibility_analysis.jobs"]
     init: true
+    healthcheck:
+      disable: true
     environment:
       ANALYSIS_DATABASE_URL: postgresql://${ANALYSIS_RUNTIME_USER:-analysis_runtime}:${ANALYSIS_RUNTIME_PASSWORD:-analysis_runtime_local}@postgres:5432/${DB_NAME:-agent_visibility}
       ANALYSIS_DATABASE_POOL_MIN_SIZE: ${ANALYSIS_WORKER_DATABASE_POOL_MIN_SIZE:-1}

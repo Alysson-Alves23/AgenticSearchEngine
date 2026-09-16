@@ -43,14 +43,13 @@ Abra o `pom.xml` como projeto Maven. Se a pasta já estava aberta como projeto J
 
 O módulo antigo não continha bibliotecas externas; sem importação Maven a IDE marca Spring/Jackson/JUnit como símbolos não resolvidos mesmo com o build do Wrapper funcionando. As raízes corretas são `capture/src/main/java`, `capture/src/main/resources` e `capture/src/test/java`. O vínculo com `pom.xml` também está registrado em `.idea/misc.xml`.
 
-Para uma chamada real separada, com a aplicação já rodando:
+Para uma chamada real separada, com a stack completa já rodando:
 
 ```powershell
-$env:OPENAI_MODEL = 'identificador-do-modelo-da-sua-conta'
-.\infra\scripts\smoke-live.ps1
+.\infra\scripts\smoke-live.ps1 -Provider gemini -Model 'identificador-do-modelo-da-sua-conta'
 ```
 
-Esse script faz uma solicitação real, sem busca web, com uma repetição, e pode gerar cobrança. Requer `OPENAI_API_KEY` configurada no processo da aplicação. Não imprime credenciais. A suíte padrão nunca o executa.
+Esse script autentica uma conta descartável, cria um workspace, executa uma amostra pelo fluxo público atual (Capture, normalização, os cinco analyzers, consolidação e métricas) e verifica os contadores persistidos. O target precisa estar no catálogo e passar o gate de capability live; o script não habilita modelos silenciosamente. Uma execução Gemini usa uma chamada de captura e três chamadas de juiz sem busca web, podendo gerar cobrança. As chaves permanecem somente no Compose/processo e nunca são impressas. A suíte padrão nunca executa esse script.
 
 ## Testes de integração no Postman
 
@@ -97,13 +96,13 @@ O request contém um único conteúdo do usuário, instruções explícitas em `
 
 O run registra `modelVersion` como modelo reportado, `usageMetadata` como usage e `finishReason` como status do provider. `STOP` com conteúdo válido conclui o job; `MAX_TOKENS`, bloqueios reportados e respostas inválidas encerram como falha preservando a resposta. Esse tratamento é operacional e não classifica o texto. HTTP 429/408/5xx seguem a política compartilhada de retries.
 
-Smoke real separado, com servidor já configurado:
+Smoke real separado, com a stack completa já configurada:
 
 ```powershell
 .\infra\scripts\smoke-live.ps1 -Provider gemini -Model 'ID-do-modelo-da-sua-conta'
 ```
 
-O smoke pode gerar cobrança e não faz parte da suíte automática. Referências: [generateContent](https://ai.google.dev/api/generate-content) e [Grounding with Google Search](https://ai.google.dev/gemini-api/docs/generate-content/google-search).
+O smoke pode gerar cobrança, exige um target Gemini já operacional no endpoint `available-targets` e não faz parte da suíte automática. Referências: [generateContent](https://ai.google.dev/api/generate-content) e [Grounding with Google Search](https://ai.google.dev/gemini-api/docs/generate-content/google-search).
 
 ## Fluxo de uso
 
