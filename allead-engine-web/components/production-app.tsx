@@ -502,14 +502,15 @@ export function ProductionApp({ initialTab = "Overview" }: { initialTab?: Tab })
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     await act(async () => {
       const organizationId = profile?.memberships[0]?.organizationId;
       if (!organizationId) throw new Error("Sua conta não possui uma organização disponível para criar workspaces.");
       const created = await api<Workspace>("/workspaces", "POST", { organizationId, name: field(data, "name") });
       setWorkspaces((items) => [...items, created]);
       changeWorkspace(created.id);
-      event.currentTarget.reset();
+      form.reset();
     });
   }
 
