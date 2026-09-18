@@ -581,7 +581,7 @@ export function ProductionApp({ initialTab = "Overview" }: { initialTab?: Tab })
     const form = event.currentTarget;
     const data = new FormData(form);
     await act(async () => {
-      const created = await api<Protocol>(`${base}/protocol-variants`, "POST", { protocolKey: field(data, "protocolKey"), version: field(data, "version"), instructions: field(data, "instructions"), webSearch: field(data, "webSearch"), maxOutputTokens: Number(data.get("maxOutputTokens") || 0) });
+      const created = await api<Protocol>(`${base}/protocol-variants`, "POST", { protocolKey: field(data, "protocolKey"), version: field(data, "version"), instructions: field(data, "instructions") || null, webSearch: field(data, "webSearch"), maxOutputTokens: Number(data.get("maxOutputTokens") || 0) });
       setProtocols((items) => [...items, created]);
       setSelectedProtocols((items) => [...items, created.id]);
       form.reset();
