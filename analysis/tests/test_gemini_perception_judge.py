@@ -145,6 +145,7 @@ def test_gemini_perception_request_contains_context_and_schema() -> None:
     assert "Do not convert recommendation" in prompt
 
     generation_config = request["generationConfig"]
+    assert generation_config["temperature"] == 0
     assert generation_config["responseMimeType"] == "application/json"
     schema = generation_config["responseSchema"]
     entity_schema = schema["properties"]["entities"]["items"]

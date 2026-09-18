@@ -16,7 +16,7 @@ from agent_visibility_analysis.probe_analysis.gemini_transport import (
 )
 from agent_visibility_analysis.probe_analysis.literal_evidence import (
     LiteralEvidenceError,
-    locate_unique_literal,
+    locate_unique_model_evidence,
 )
 from agent_visibility_analysis.probe_analysis.model import (
     JudgeEntity,
@@ -300,9 +300,9 @@ Input JSON:
         response_text: str,
     ) -> RankingEvidence:
         try:
-            start, end = locate_unique_literal(response_text, evidence_text)
+            start, end = locate_unique_model_evidence(response_text, evidence_text)
         except LiteralEvidenceError as exc:
             raise GeminiRankingJudgeEvidenceError(
                 f"Evidence for {entity_id}: {exc}"
             ) from exc
-        return RankingEvidence(start=start, end=end, text=evidence_text)
+        return RankingEvidence(start=start, end=end, text=response_text[start:end])

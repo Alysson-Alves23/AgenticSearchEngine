@@ -177,6 +177,7 @@ def test_gemini_request_contains_context_and_ranking_schema() -> None:
     assert "does not imply a global rank" in prompt
 
     generation_config = request["generationConfig"]
+    assert generation_config["temperature"] == 0
     assert generation_config["responseMimeType"] == "application/json"
     schema = generation_config["responseSchema"]
     assert schema["required"] == ["decisions", "relations"]

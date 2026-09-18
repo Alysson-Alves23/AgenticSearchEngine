@@ -183,6 +183,7 @@ class GeminiStructuredOutputClient:
             ],
             "generationConfig": {
                 "candidateCount": 1,
+                "temperature": 0,
                 "responseMimeType": "application/json",
                 "responseSchema": response_schema,
             },

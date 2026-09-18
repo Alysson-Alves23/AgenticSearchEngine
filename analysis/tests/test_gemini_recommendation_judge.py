@@ -205,6 +205,7 @@ def test_gemini_request_contains_context_and_structured_schema() -> None:
     assert "no external knowledge" in prompt
 
     generation_config = request["generationConfig"]
+    assert generation_config["temperature"] == 0
     assert generation_config["responseMimeType"] == "application/json"
     schema = generation_config["responseSchema"]
     decision_schema = schema["properties"]["decisions"]["items"]
@@ -256,6 +257,33 @@ def test_gemini_translates_literal_evidence_to_exact_python_span() -> None:
     assert result.execution.requested_model == "gemini-test-model"
     assert result.execution.reported_model == "gemini-reported-model"
     assert result.execution.prompt_version == judge.PROMPT_VERSION
+
+
+def test_gemini_reflows_whitespace_but_persists_original_response_span() -> None:
+    response_text = "Use Serasa,\nNeoway ou Prospecta. HubSpot."
+    judge, _ = make_judge(
+        provider_response(
+            [
+                {
+                    "entity_id": str(HUBSPOT_ID),
+                    "decision": "RECOMMENDED",
+                    "strength": "PRIMARY",
+                    "evidence_text": "Use Serasa, Neoway ou Prospecta.",
+                }
+            ]
+        )
+    )
+
+    result = judge.judge(
+        query="Qual ferramenta devo usar?",
+        response_text=response_text,
+        language="pt-BR",
+        entities=[hubspot_entity(response_text)],
+    )
+
+    evidence = result.decisions[0].evidence[0]
+    assert evidence.text == "Use Serasa,\nNeoway ou Prospecta."
+    assert response_text[evidence.start : evidence.end] == evidence.text
 
 
 @pytest.mark.parametrize(

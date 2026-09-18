@@ -16,7 +16,7 @@ from agent_visibility_analysis.probe_analysis.gemini_transport import (
 )
 from agent_visibility_analysis.probe_analysis.literal_evidence import (
     LiteralEvidenceError,
-    locate_unique_literal,
+    locate_unique_model_evidence,
 )
 from agent_visibility_analysis.probe_analysis.model import (
     JudgeEntity,
@@ -225,7 +225,7 @@ Input JSON:
                 )
 
             try:
-                start, end = locate_unique_literal(
+                start, end = locate_unique_model_evidence(
                     response_text,
                     evidence_text,
                 )
@@ -243,7 +243,7 @@ Input JSON:
                         RecommendationEvidence(
                             start=start,
                             end=end,
-                            text=evidence_text,
+                            text=response_text[start:end],
                         )
                     ],
                 )
