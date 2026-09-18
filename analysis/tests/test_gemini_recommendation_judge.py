@@ -259,6 +259,38 @@ def test_gemini_translates_literal_evidence_to_exact_python_span() -> None:
     assert result.execution.prompt_version == judge.PROMPT_VERSION
 
 
+def test_gemini_evidence_may_omit_markdown_emphasis_but_keeps_source_span() -> None:
+    response_text = "Vá de **Speedio**."
+    judge, _ = make_judge(
+        provider_response(
+            [
+                {
+                    "entity_id": str(HUBSPOT_ID),
+                    "decision": "RECOMMENDED",
+                    "strength": "PRIMARY",
+                    "evidence_text": "Vá de Speedio.",
+                }
+            ]
+        )
+    )
+
+    result = judge.judge(
+        query="Qual plataforma devo escolher?",
+        response_text=response_text,
+        language="pt-BR",
+        entities=[
+            JudgeEntity(
+                entity_id=HUBSPOT_ID,
+                canonical_name="Speedio",
+            )
+        ],
+    )
+
+    evidence = result.decisions[0].evidence[0]
+    assert evidence.text == response_text
+    assert response_text[evidence.start : evidence.end] == response_text
+
+
 def test_gemini_reflows_whitespace_but_persists_original_response_span() -> None:
     response_text = "Use Serasa,\nNeoway ou Prospecta. HubSpot."
     judge, _ = make_judge(

@@ -36,18 +36,35 @@ def locate_unique_model_evidence(
 
     try:
         return locate_unique_literal(response_text, evidence_text)
-    except LiteralEvidenceError:
+    except LiteralEvidenceError as exc:
+        literal_error = exc
         if not evidence_text.strip():
             raise
 
-        parts = [part for part in re.split(r"\s+", evidence_text.strip()) if part]
-        if not parts:
-            raise
-        pattern = r"\s+".join(re.escape(part) for part in parts)
-        matches = list(re.finditer(pattern, response_text))
-        if not matches:
-            raise
-        if len(matches) > 1:
-            raise LiteralEvidenceError("evidence text is ambiguous")
-        match = matches[0]
-        return match.start(), match.end()
+    parts = [part for part in re.split(r"\s+", evidence_text.strip()) if part]
+    if not parts:
+        raise literal_error
+    markdown_marker = r"(?:(?:\*\*|__|~~|\*|_)*)"
+
+    def tolerant_token(token: str) -> str:
+        pieces = re.split(r"(\W+)", token)
+        return "".join(
+            (
+                f"{markdown_marker}{re.escape(piece)}{markdown_marker}"
+                if piece and re.match(r"\w", piece)
+                else re.escape(piece)
+            )
+            for piece in pieces
+        )
+
+    pattern = r"\s+".join(
+        tolerant_token(part)
+        for part in parts
+    )
+    matches = list(re.finditer(pattern, response_text))
+    if not matches:
+        raise literal_error
+    if len(matches) > 1:
+        raise LiteralEvidenceError("evidence text is ambiguous")
+    match = matches[0]
+    return match.start(), match.end()
