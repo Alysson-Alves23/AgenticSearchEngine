@@ -263,6 +263,28 @@ function scopeText(scope: Scope, targets: Target[], protocols: Protocol[]) {
   return `${target?.model || "Modelo histórico"} · ${protocol?.protocolKey || "Protocolo histórico"}`;
 }
 
+function protocolSupportsTargets(
+  protocol: Protocol,
+  targetIds: string[],
+  targets: Target[],
+  available: Capability[],
+) {
+  if (protocol.webSearch === "OFF") return true;
+  if (!targetIds.length) return false;
+  return targetIds.every((targetId) => {
+    const target = targets.find((item) => item.id === targetId);
+    if (!target) return false;
+    return available.some(
+      (capability) =>
+        capability.provider === target.provider &&
+        capability.surface === target.surface &&
+        capability.model === target.model &&
+        capability.credentialProfileId === target.credentialProfileId &&
+        capability.webSearchSupported,
+    );
+  });
+}
+
 function highlightedText(text: string, highlight: Highlight | null) {
   if (!highlight || highlight.start < 0 || highlight.end < highlight.start || highlight.end > text.length) return text;
   return <>{text.slice(0, highlight.start)}<mark>{text.slice(highlight.start, highlight.end)}</mark>{text.slice(highlight.end)}</>;
@@ -365,7 +387,13 @@ export function ProductionApp({ initialTab = "Overview" }: { initialTab?: Tab })
       setExecutions(executionItems);
       setSelectedQueries(queryItems.map((item) => item.id));
       setSelectedTargets(targetItems.map((item) => item.id));
-      setSelectedProtocols(protocolItems.map((item) => item.id));
+      setSelectedProtocols(
+        protocolItems
+          .filter((item) =>
+            protocolSupportsTargets(item, targetItems.map((target) => target.id), targetItems, capabilities),
+          )
+          .map((item) => item.id),
+      );
       setExecutionId(executionItems[0]?.id || "");
       setExecution(null);
       setEstimate(null);
@@ -591,6 +619,12 @@ export function ProductionApp({ initialTab = "Overview" }: { initialTab?: Tab })
   async function estimateExecution() {
     await act(async () => {
       if (!selectedQueries.length || !selectedTargets.length || !selectedProtocols.length || repetitions < 1) throw new Error("Selecione ao menos uma query, um target, um protocolo e uma repetição.");
+      const unsupported = protocols.find(
+        (protocol) =>
+          selectedProtocols.includes(protocol.id) &&
+          !protocolSupportsTargets(protocol, selectedTargets, targets, available),
+      );
+      if (unsupported) throw new Error(`O protocolo ${unsupported.protocolKey} exige web search, mas algum target selecionado não oferece esse recurso. Use um protocolo OFF.`);
       setEstimate(await api<Estimate>(`${base}/executions/estimate`, "POST", request));
     });
   }
@@ -598,6 +632,12 @@ export function ProductionApp({ initialTab = "Overview" }: { initialTab?: Tab })
   async function startExecution() {
     await act(async () => {
       if (!selectedQueries.length || !selectedTargets.length || !selectedProtocols.length || repetitions < 1) throw new Error("Selecione ao menos uma query, um target, um protocolo e uma repetição.");
+      const unsupported = protocols.find(
+        (protocol) =>
+          selectedProtocols.includes(protocol.id) &&
+          !protocolSupportsTargets(protocol, selectedTargets, targets, available),
+      );
+      if (unsupported) throw new Error(`O protocolo ${unsupported.protocolKey} exige web search, mas algum target selecionado não oferece esse recurso. Use um protocolo OFF.`);
       const payload = JSON.stringify(request);
       const storageKey = `create:${workspace}`;
       let saved: { payload: string; key: string } | null = null;
@@ -663,7 +703,7 @@ export function ProductionApp({ initialTab = "Overview" }: { initialTab?: Tab })
   }
 
   function renderExecution() {
-    return <div className="production-stack"><section className="panel"><SectionHeader title="Planejar execução" copy="Estimate e criação usam a configuração selecionada deste workspace." /><div className="execution-builder"><div className="builder-grid"><div><h3>Queries</h3><p>{selectedQueries.length} de {queries.length} selecionadas</p><div className="selection-list">{queries.map((item) => <label key={item.id}><input type="checkbox" checked={selectedQueries.includes(item.id)} onChange={(event) => setSelectedQueries((items) => event.target.checked ? [...items, item.id] : items.filter((id) => id !== item.id))} />{item.label || item.queryText}</label>)}</div></div><div><h3>Models / Targets</h3><p>{selectedTargets.length} de {targets.length} selecionados</p><div className="selection-list">{targets.map((item) => <label key={item.id}><input type="checkbox" checked={selectedTargets.includes(item.id)} onChange={(event) => setSelectedTargets((items) => event.target.checked ? [...items, item.id] : items.filter((id) => id !== item.id))} />{item.provider} · {item.model}</label>)}</div></div><div><h3>Protocol variants</h3><p>{selectedProtocols.length} de {protocols.length} selecionadas</p><div className="selection-list">{protocols.map((item) => <label key={item.id}><input type="checkbox" checked={selectedProtocols.includes(item.id)} onChange={(event) => setSelectedProtocols((items) => event.target.checked ? [...items, item.id] : items.filter((id) => id !== item.id))} />{item.protocolKey} · v{item.version}</label>)}</div></div><FormField label="Repetições"><input type="number" min={1} max={100} value={repetitions} onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))} /></FormField></div><div className="builder-actions"><button className="secondary-button" disabled={busy} type="button" onClick={() => { void estimateExecution(); }}><BarChart3 size={15} />Estimar execução</button><button className="primary-button" disabled={busy} type="button" onClick={() => { void startExecution(); }}><ArrowRight size={15} />Criar execution</button></div>{renderEstimate()}</div></section><section className="panel"><SectionHeader title="Execuções" copy="Status e contadores retornados pelo workflow Java." />{executions.length === 0 ? <EmptyState title="Nenhuma execução" copy="Faça um estimate e crie a primeira execução deste workspace." /> : <div className="execution-list">{executions.map((item) => <button className={`execution-row ${item.id === executionId ? "selected" : ""}`} key={item.id} type="button" onClick={() => { setExecutionId(item.id); setTab("Execuções"); }}><span><strong>{shortId(item.id)}</strong><small>{formatDate(item.createdAt)}</small></span><StatusBadge status={item.status} /><span className="execution-sample-count">{item.logicalSamples} samples</span></button>)}</div>}{execution && <div className="execution-detail"><div className="execution-detail-head"><div><small>Execution selecionada</small><h3>{shortId(execution.id)}</h3></div><StatusBadge status={execution.status} /></div><div className="counter-grid"><div><span>Capture · queued</span><strong>{execution.capture.queued}</strong></div><div><span>Capture · running</span><strong>{execution.capture.running}</strong></div><div><span>Capture · succeeded</span><strong>{execution.capture.succeeded}</strong></div><div><span>Capture · failed</span><strong>{execution.capture.failed}</strong></div><div><span>Analysis · pending</span><strong>{execution.analysis.pending ?? 0}</strong></div><div><span>Analysis · running</span><strong>{execution.analysis.running}</strong></div><div><span>Analysis · succeeded</span><strong>{execution.analysis.succeeded}</strong></div><div><span>Analysis · failed</span><strong>{execution.analysis.failed}</strong></div></div>{execution.errorCode && <p className="failure-copy">Código de falha: {execution.errorCode}</p>}{execution.status === "COMPLETED" && <p className="success-copy"><Check size={15} />Resultados publicados e disponíveis nas abas de análise.</p>}{execution.status === "PARTIAL_FAILED" && <p className="failure-copy"><CircleAlert size={15} />A execução terminou parcialmente; resultados publicados devem ser lidos com a cobertura retornada.</p>}</div>}</section></div>;
+    return <div className="production-stack"><section className="panel"><SectionHeader title="Planejar execução" copy="Estimate e criação usam a configuração selecionada deste workspace." /><div className="execution-builder"><div className="builder-grid"><div><h3>Queries</h3><p>{selectedQueries.length} de {queries.length} selecionadas</p><div className="selection-list">{queries.map((item) => <label key={item.id}><input type="checkbox" checked={selectedQueries.includes(item.id)} onChange={(event) => setSelectedQueries((items) => event.target.checked ? [...items, item.id] : items.filter((id) => id !== item.id))} />{item.label || item.queryText}</label>)}</div></div><div><h3>Models / Targets</h3><p>{selectedTargets.length} de {targets.length} selecionados</p><div className="selection-list">{targets.map((item) => <label key={item.id}><input type="checkbox" checked={selectedTargets.includes(item.id)} onChange={(event) => setSelectedTargets((items) => event.target.checked ? [...items, item.id] : items.filter((id) => id !== item.id))} />{item.provider} · {item.model}</label>)}</div></div><div><h3>Protocol variants</h3><p>{selectedProtocols.length} de {protocols.length} selecionadas</p><div className="selection-list">{protocols.map((item) => { const supported = protocolSupportsTargets(item, selectedTargets, targets, available); return <label key={item.id}><input type="checkbox" checked={selectedProtocols.includes(item.id)} disabled={!supported} onChange={(event) => setSelectedProtocols((items) => event.target.checked ? [...items, item.id] : items.filter((id) => id !== item.id))} />{item.protocolKey} · v{item.version}{supported ? "" : " · incompatível com o target"}</label>; })}</div></div><FormField label="Repetições"><input type="number" min={1} max={100} value={repetitions} onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))} /></FormField></div><div className="builder-actions"><button className="secondary-button" disabled={busy} type="button" onClick={() => { void estimateExecution(); }}><BarChart3 size={15} />{busy ? "Processando…" : "Estimar execução"}</button><button className="primary-button" disabled={busy} type="button" onClick={() => { void startExecution(); }}><ArrowRight size={15} />{busy ? "Criando…" : "Criar execução"}</button></div>{renderEstimate()}</div></section><section className="panel"><SectionHeader title="Execuções" copy="Status e contadores retornados pelo workflow Java." />{executions.length === 0 ? <EmptyState title="Nenhuma execução" copy="Faça um estimate e crie a primeira execução deste workspace." /> : <div className="execution-list">{executions.map((item) => <button className={`execution-row ${item.id === executionId ? "selected" : ""}`} key={item.id} type="button" onClick={() => { setExecutionId(item.id); setTab("Execuções"); }}><span><strong>{shortId(item.id)}</strong><small>{formatDate(item.createdAt)}</small></span><StatusBadge status={item.status} /><span className="execution-sample-count">{item.logicalSamples} samples</span></button>)}</div>}{execution && <div className="execution-detail"><div className="execution-detail-head"><div><small>Execution selecionada</small><h3>{shortId(execution.id)}</h3></div><StatusBadge status={execution.status} /></div><div className="counter-grid">{[["Capture · queued", execution.capture.queued],["Capture · running", execution.capture.running],["Capture · succeeded", execution.capture.succeeded],["Capture · failed", execution.capture.failed],["Analysis · pending", execution.analysis.pending ?? 0],["Analysis · running", execution.analysis.running],["Analysis · succeeded", execution.analysis.succeeded],["Analysis · failed", execution.analysis.failed],].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>{execution.errorCode && <p className="failure-copy">Código de falha: {execution.errorCode}</p>}{execution.status === "COMPLETED" && <p className="success-copy"><Check size={15} />Resultados publicados e disponíveis nas abas de análise.</p>}{execution.status === "PARTIAL_FAILED" && <p className="failure-copy"><CircleAlert size={15} />A execução terminou parcialmente; resultados publicados devem ser lidos com a cobertura retornada.</p>}</div>}</section></div>;
   }
 
   function renderOverview() {
