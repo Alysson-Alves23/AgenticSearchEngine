@@ -5,7 +5,7 @@ COPY mvnw pom.xml ./
 COPY capture/pom.xml capture/pom.xml
 COPY capture/src/ capture/src/
 COPY contracts/openapi.yaml contracts/openapi.yaml
-RUN chmod +x mvnw && ./mvnw -B -pl capture -DskipTests package
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -pl capture -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
