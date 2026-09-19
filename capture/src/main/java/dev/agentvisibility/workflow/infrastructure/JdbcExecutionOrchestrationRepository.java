@@ -177,24 +177,35 @@ public class JdbcExecutionOrchestrationRepository
         WHERE item.execution_id = ?
           AND item.capture_job_id = job.id
           AND item.selected_run_id IS NULL
-          AND job.state IN ('COMPLETED', 'FAILED', 'CANCELLED')
+          AND job.state = 'COMPLETED'
         """,
         executionId);
     jdbc.update(
         """
         UPDATE app.execution_items item
         SET status = 'FAILED',
-            failure = jsonb_build_object('code', 'CAPTURE_TERMINAL_WITHOUT_RUN'),
+            capture_run_id = terminal.id,
+            analysis_state = 'FAILED',
+            failure = CASE
+              WHEN terminal.id IS NULL THEN jsonb_build_object('code', 'CAPTURE_TERMINAL_WITHOUT_RUN')
+              ELSE jsonb_build_object(
+                'code', COALESCE(NULLIF(terminal.record ->> 'failure_code', ''), 'CAPTURE_FAILED'),
+                'capture_run_id', terminal.id,
+                'transport_outcome', terminal.outcome)
+            END,
             finished_at = COALESCE(item.finished_at, clock_timestamp())
         FROM public.probe_jobs job
+        LEFT JOIN LATERAL (
+          SELECT run.id, run.record, run.outcome
+          FROM public.probe_runs run
+          WHERE run.job_id = job.id AND run.attempt_number = job.attempt_number
+          ORDER BY run.attempt_number DESC, run.created_at DESC, run.id DESC
+          LIMIT 1
+        ) terminal ON true
         WHERE item.execution_id = ?
           AND item.capture_job_id = job.id
           AND item.selected_run_id IS NULL
           AND job.state IN ('COMPLETED', 'FAILED', 'CANCELLED')
-          AND NOT EXISTS (
-            SELECT 1 FROM public.probe_runs run WHERE run.job_id = job.id
-              AND run.attempt_number = job.attempt_number
-          )
         """,
         executionId);
 
@@ -223,9 +234,9 @@ public class JdbcExecutionOrchestrationRepository
     int changed =
         jdbc.update(
             """
-            UPDATE app.executions
-            SET status = 'ANALYZING', analysis_batch_id = ?,
-                analysis_pending = logical_samples,
+        UPDATE app.executions
+        SET status = 'ANALYZING', analysis_batch_id = ?,
+                analysis_pending = ?,
                 orchestration_attempts = 0,
                 orchestration_available_at = clock_timestamp(),
                 last_orchestration_error_code = NULL,
@@ -234,6 +245,7 @@ public class JdbcExecutionOrchestrationRepository
               AND (analysis_batch_id IS NULL OR analysis_batch_id = ?)
             """,
             batch.analysisBatchId(),
+            batch.totalItems(),
             executionId,
             batch.analysisBatchId());
     requireChanged(changed, "Execution analysis batch conflicts");

@@ -169,6 +169,26 @@ class ApplicationExecutionOrchestratorTest {
   }
 
   @Test
+  void sendsOnlySuccessfulCaptureRunsToAnalysisWhenAnotherCaptureFailed() {
+    ExecutionWork execution = work(ExecutionState.CAPTURING, CONTEXT_ID, null);
+    when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
+    when(executions.nextPlannedItem(EXECUTION_ID, CLAIM)).thenReturn(Optional.empty());
+    when(executions.refreshCapture(EXECUTION_ID, CLAIM))
+        .thenReturn(new CaptureProgress(0, 0, 1, 1, 1, List.of(RUN_ID)));
+    AnalysisBatchSummary batch = batchSummary(AnalysisJobState.PENDING);
+    when(analysis.createBatch(any(), any())).thenReturn(batch);
+
+    orchestrator.advanceOne(policy);
+
+    ArgumentCaptor<CreateAnalysisBatchCommand> command =
+        ArgumentCaptor.forClass(CreateAnalysisBatchCommand.class);
+    verify(analysis).createBatch(command.capture(), any());
+    assertThat(command.getValue().runIds()).containsExactly(RUN_ID);
+    verify(executions).bindAnalysisBatch(EXECUTION_ID, CLAIM, batch);
+    verify(executions, never()).fail(any(), any(), any());
+  }
+
+  @Test
   void projectsAnalysisStatusBackToTheExecutionItems() {
     ExecutionWork execution = work(ExecutionState.ANALYZING, CONTEXT_ID, BATCH_ID);
     when(executions.nextReady(policy.leaseDuration())).thenReturn(Optional.of(execution));
@@ -234,7 +254,7 @@ class ApplicationExecutionOrchestratorTest {
 
     orchestrator.advanceOne(policy);
 
-    verify(executions).fail(EXECUTION_ID, CLAIM, "CAPTURE_TERMINAL_WITHOUT_RUN");
+    verify(executions).fail(EXECUTION_ID, CLAIM, "CAPTURE_ITEMS_FAILED");
     verify(analysis, never()).createBatch(any(), any());
   }
 

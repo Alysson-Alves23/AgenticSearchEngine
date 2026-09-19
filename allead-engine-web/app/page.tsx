@@ -1,5 +1,5 @@
 import { ProductionApp } from "@/components/production-app";
 
 export default function Page() {
-  return <ProductionApp initialTab="Overview" />;
+  return <ProductionApp initialTab="Laboratório" />;
 }

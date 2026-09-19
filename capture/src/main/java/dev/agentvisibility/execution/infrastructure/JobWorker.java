@@ -55,10 +55,19 @@ public class JobWorker {
               try {
                 execute.execute(job);
               } catch (Exception e) {
+                try {
+                  transactions.failUnexpected(job, "WORKER_UNEXPECTED_EXCEPTION");
+                } catch (Exception recoveryFailure) {
+                  LOG.atError()
+                      .setCause(recoveryFailure)
+                      .addKeyValue("job_id", job.id())
+                      .log("Unable to finalize failed worker job");
+                }
                 LOG.atError()
+                    .setCause(e)
                     .addKeyValue("job_id", job.id())
                     .addKeyValue("exception_type", e.getClass().getSimpleName())
-                    .log("Attempt requires recovery");
+                    .log("Worker job failed unexpectedly");
               } finally {
                 active.remove(job.id());
               }

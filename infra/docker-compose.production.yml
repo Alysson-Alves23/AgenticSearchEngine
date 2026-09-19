@@ -1,0 +1,162 @@
+name: agentic-search-engine
+
+services:
+  postgres:
+    image: postgres:17.11
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      POSTGRES_DB: ${DB_NAME:-agent_visibility}
+      POSTGRES_USER: ${DB_USERNAME:-capture}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      TZ: UTC
+    volumes:
+      - /data/agentic-search-engine/postgres:/var/lib/postgresql/data
+    shm_size: 256m
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - agentic
+
+  capture:
+    build:
+      context: ..
+      dockerfile: capture/Dockerfile
+    image: agentic-capture:production
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: 8085
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-agent_visibility}
+      DB_USERNAME: ${DB_USERNAME:-capture}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      ANALYSIS_SERVICE_ENABLED: "true"
+      ANALYSIS_SERVICE_URL: http://analysis-api:8090
+      ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
+      EXECUTION_ORCHESTRATOR_ENABLED: "true"
+      LEGACY_CAPTURE_ENDPOINTS_ENABLED: "false"
+    mem_limit: 1g
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - agentic
+
+  analysis-migrate:
+    build:
+      context: ..
+      dockerfile: analysis/Dockerfile
+    image: agentic-analysis:production
+    restart: "no"
+    command: ["python", "-m", "agent_visibility_analysis.deployment", "migrate"]
+    env_file:
+      - ../.env
+    environment:
+      ANALYSIS_MIGRATION_DATABASE_URL: postgresql://${DB_USERNAME:-capture}:${DB_PASSWORD:?Set DB_PASSWORD}@postgres:5432/${DB_NAME:-agent_visibility}
+      ANALYSIS_RUNTIME_USER: ${ANALYSIS_RUNTIME_USER:-analysis_runtime}
+      ANALYSIS_RUNTIME_PASSWORD: ${ANALYSIS_RUNTIME_PASSWORD:?Set ANALYSIS_RUNTIME_PASSWORD}
+      ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS: ${ANALYSIS_CAPTURE_SCHEMA_WAIT_SECONDS:-60}
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - agentic
+
+  analysis-api:
+    image: agentic-analysis:production
+    restart: unless-stopped
+    init: true
+    env_file:
+      - ../.env
+    environment:
+      ANALYSIS_DATABASE_URL: postgresql://${ANALYSIS_RUNTIME_USER:-analysis_runtime}:${ANALYSIS_RUNTIME_PASSWORD:?Set ANALYSIS_RUNTIME_PASSWORD}@postgres:5432/${DB_NAME:-agent_visibility}
+      ALLEAD_ENGINE_API_HOST: 0.0.0.0
+      ALLEAD_ENGINE_API_PORT: 8090
+      ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
+      ANALYSIS_JUDGE_PROVIDER: ${ANALYSIS_JUDGE_PROVIDER:-gemini}
+      ANALYSIS_JUDGE_MODEL: ${ANALYSIS_JUDGE_MODEL:?Set ANALYSIS_JUDGE_MODEL}
+      ANALYSIS_JUDGE_TIMEOUT_SECONDS: ${ANALYSIS_JUDGE_TIMEOUT_SECONDS:-30}
+      ANALYSIS_GEMINI_ENDPOINT: ${ANALYSIS_GEMINI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/models}
+      ANALYSIS_OLLAMA_ENDPOINT: ${ANALYSIS_OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+    expose:
+      - "8090"
+    mem_limit: 768m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      analysis-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-m", "agent_visibility_analysis.api.healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 6
+    networks:
+      - agentic
+
+  analysis-worker:
+    image: agentic-analysis:production
+    restart: unless-stopped
+    init: true
+    command: ["python", "-m", "agent_visibility_analysis.jobs"]
+    healthcheck:
+      disable: true
+    env_file:
+      - ../.env
+    environment:
+      ANALYSIS_DATABASE_URL: postgresql://${ANALYSIS_RUNTIME_USER:-analysis_runtime}:${ANALYSIS_RUNTIME_PASSWORD:?Set ANALYSIS_RUNTIME_PASSWORD}@postgres:5432/${DB_NAME:-agent_visibility}
+      ANALYSIS_INTERNAL_TOKEN: ${ANALYSIS_INTERNAL_TOKEN:?Set ANALYSIS_INTERNAL_TOKEN}
+      ANALYSIS_JUDGE_PROVIDER: ${ANALYSIS_JUDGE_PROVIDER:-gemini}
+      ANALYSIS_JUDGE_MODEL: ${ANALYSIS_JUDGE_MODEL:?Set ANALYSIS_JUDGE_MODEL}
+      ANALYSIS_JUDGE_TIMEOUT_SECONDS: ${ANALYSIS_JUDGE_TIMEOUT_SECONDS:-30}
+      ANALYSIS_GEMINI_ENDPOINT: ${ANALYSIS_GEMINI_ENDPOINT:-https://generativelanguage.googleapis.com/v1beta/models}
+      ANALYSIS_OLLAMA_ENDPOINT: ${ANALYSIS_OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+      ANALYSIS_WORKER_ID: ${ANALYSIS_WORKER_ID:-analysis-worker-1}
+      ANALYSIS_WORKER_LEASE_SECONDS: ${ANALYSIS_WORKER_LEASE_SECONDS:-300}
+      ANALYSIS_WORKER_HEARTBEAT_SECONDS: ${ANALYSIS_WORKER_HEARTBEAT_SECONDS:-60}
+      ANALYSIS_WORKER_POLL_SECONDS: ${ANALYSIS_WORKER_POLL_SECONDS:-1}
+    mem_limit: 768m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      analysis-migrate:
+        condition: service_completed_successfully
+    networks:
+      - agentic
+
+  frontend:
+    build:
+      context: ../allead-engine-web
+      dockerfile: Dockerfile.production
+    image: agentic-frontend:production
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      JAVA_API_URL: http://capture:8085
+      TZ: America/Sao_Paulo
+    expose:
+      - "3000"
+    mem_limit: 512m
+    depends_on:
+      - capture
+    networks:
+      agentic:
+      allead:
+        aliases:
+          - agentic-engine-web
+
+networks:
+  agentic:
+    name: agentic-search-engine-network
+  allead:
+    external: true
+    name: allead-network

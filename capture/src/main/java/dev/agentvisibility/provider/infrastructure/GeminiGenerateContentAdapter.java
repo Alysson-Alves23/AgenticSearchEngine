@@ -23,7 +23,9 @@ public class GeminiGenerateContentAdapter implements ProviderAdapter {
 
   @Override
   public boolean supports(ExecutionTarget target) {
-    return "gemini".equals(target.provider()) && "generate-content".equals(target.surface());
+    return target != null
+        && "gemini".equals(target.provider())
+        && "generate-content".equals(target.surface());
   }
 
   @Override

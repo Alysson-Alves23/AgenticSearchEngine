@@ -122,8 +122,14 @@ public class ApplicationExecutionOrchestrator {
     }
 
     CaptureProgress progress = executions.refreshCapture(execution.id(), execution.claimToken());
-    if (progress.terminalWithoutRun() > 0) {
-      executions.fail(execution.id(), execution.claimToken(), "CAPTURE_TERMINAL_WITHOUT_RUN");
+    if (progress.queued() > 0 || progress.running() > 0) return;
+    if (progress.selectedRunIds().isEmpty()) {
+      executions.fail(
+          execution.id(),
+          execution.claimToken(),
+          progress.terminalWithoutRun() > 0
+              ? "CAPTURE_ITEMS_FAILED"
+              : "CAPTURE_TERMINAL_WITHOUT_RUN");
       return;
     }
     if (!progress.readyForAnalysis(execution.logicalSamples())) return;
@@ -146,7 +152,7 @@ public class ApplicationExecutionOrchestrator {
                 policy.analysisMaxAttempts()),
             requestId(execution.id(), "analysis-submit"));
     if (!externalId.equals(batch.externalExecutionId())
-        || batch.totalItems() != execution.logicalSamples()) {
+        || batch.totalItems() != progress.selectedRunIds().size()) {
       throw new IllegalArgumentException("Analysis batch does not match execution");
     }
     executions.bindAnalysisBatch(execution.id(), execution.claimToken(), batch);

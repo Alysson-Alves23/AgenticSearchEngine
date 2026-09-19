@@ -488,6 +488,16 @@ class CaptureIntegrationTest {
   }
 
   @Test
+  void unexpectedWorkerFailureFinalizesUnpreparedJob() {
+    submit(1);
+    ReservedJob job = claim();
+
+    assertThat(transactions.failUnexpected(job, "WORKER_UNEXPECTED_EXCEPTION")).isTrue();
+    assertThat(state(job.id())).isEqualTo("FAILED");
+    assertThat(queries.runs(null, job.id(), null, 50, 0)).isEmpty();
+  }
+
+  @Test
   void cancellationBeforeExecutionAndBeforeRetry() {
     var first = submit(1);
     transactions.cancel(first.jobIds().getFirst());

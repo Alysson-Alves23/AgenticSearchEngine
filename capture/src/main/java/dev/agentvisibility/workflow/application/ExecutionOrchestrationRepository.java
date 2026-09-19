@@ -40,7 +40,7 @@ public interface ExecutionOrchestrationRepository {
     }
 
     public boolean readyForAnalysis(int logicalSamples) {
-      return terminalWithoutRun == 0 && selectedRunIds.size() == logicalSamples;
+      return queued == 0 && running == 0 && !selectedRunIds.isEmpty();
     }
   }
 

@@ -19,7 +19,9 @@ public class OpenAiResponsesAdapter implements ProviderAdapter {
   }
 
   public boolean supports(ExecutionTarget target) {
-    return "openai".equals(target.provider()) && "responses-api".equals(target.surface());
+    return target != null
+        && "openai".equals(target.provider())
+        && "responses-api".equals(target.surface());
   }
 
   public PreparedRequest prepare(Snapshot snapshot) {

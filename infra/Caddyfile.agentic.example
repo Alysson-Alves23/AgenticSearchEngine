@@ -1,0 +1,13 @@
+# Add this site block to the existing ALLEAD Caddyfile on the shared VM.
+# Point engine.allead.com.br to the VM before expecting automatic HTTPS.
+engine.allead.com.br {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+
+    reverse_proxy agentic-engine-web:3000
+}

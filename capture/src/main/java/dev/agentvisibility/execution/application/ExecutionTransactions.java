@@ -99,6 +99,35 @@ public class ExecutionTransactions {
     return Optional.of(run);
   }
 
+  /**
+   * Converts an unexpected worker exception into a terminal job state.
+   *
+   * <p>This path is intentionally separate from provider completion: malformed snapshots and
+   * adapter/configuration bugs can fail before an execution attempt exists. Leaving the lease in
+   * RUNNING in that case permanently consumes worker capacity until the lease expires and the job
+   * is retried.
+   */
+  @Transactional
+  public boolean failUnexpected(ReservedJob job, String failureCode) {
+    var owned = repository.lockOwned(job);
+    if (owned.isEmpty()) return false;
+    var attempt = repository.attempt(job);
+    if (attempt.isPresent()) {
+      var result =
+          new TransportResult(
+              TransportResult.Outcome.INTERNAL_ERROR,
+              null,
+              null,
+              Map.of(),
+              Instant.now(),
+              null);
+      evidence.record(job, attempt.get(), result, null, null, failureCode);
+    }
+    repository.finish(job, "FAILED", null);
+    afterCommit(() -> metrics.counter("capture.attempts", "outcome", "INTERNAL_ERROR").increment());
+    return true;
+  }
+
   @Transactional
   public boolean heartbeat(ReservedJob job) {
     return repository.heartbeat(job, settings.leaseSeconds());

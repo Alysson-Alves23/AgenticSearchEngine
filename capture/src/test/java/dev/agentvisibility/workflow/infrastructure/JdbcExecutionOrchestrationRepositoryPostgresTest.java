@@ -188,7 +188,7 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
   }
 
   @Test
-  void allRetriesFailedSelectsExactlyOneTerminalObservation() {
+  void allRetriesFailedKeepTheTerminalObservationAuditableButDoNotSelectItForAnalysis() {
     var fixture = fixture();
     repository.attachCapture(fixture.executionId(), fixture.claimToken(), fixture.itemId(),
         new Submission(fixture.requestId(), HASH, List.of(fixture.jobId())));
@@ -198,9 +198,23 @@ class JdbcExecutionOrchestrationRepositoryPostgresTest {
     jdbc.update("UPDATE public.probe_jobs SET state = 'FAILED', attempt_number = 3 WHERE id = ?",
         fixture.jobId());
     var progress = repository.refreshCapture(fixture.executionId(), fixture.claimToken());
-    assertThat(progress.selectedRunIds()).containsExactly(terminal);
+    assertThat(progress.selectedRunIds()).isEmpty();
+    assertThat(progress.failed()).isEqualTo(1);
+    assertThat(progress.terminalWithoutRun()).isEqualTo(1);
     assertThat(repository.refreshCapture(fixture.executionId(), fixture.claimToken()).selectedRunIds())
-        .containsExactly(terminal);
+        .isEmpty();
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT status, analysis_state, capture_run_id, selected_run_id, failure "
+                    + "FROM app.execution_items WHERE id = ?",
+                fixture.itemId()))
+        .containsEntry("status", "FAILED")
+        .containsEntry("analysis_state", "FAILED")
+        .containsEntry("capture_run_id", terminal)
+        .containsEntry("selected_run_id", null)
+        .extractingByKey("failure")
+        .asString()
+        .contains("CAPTURE_FAILED");
   }
 
   @Test

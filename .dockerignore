@@ -2,12 +2,14 @@
 .idea
 .env
 **/.venv
-**/__pycache__
-**/target
 **/node_modules
 **/.next
+**/target
+**/__pycache__
 **/e2e-artifacts
 **/e2e-results.json
 **/*.log
+**/*.pyc
+.tmp
 out
 work
