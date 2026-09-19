@@ -1,0 +1,19 @@
+services:
+  caddy:
+    image: caddy:2.11.4
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.engine:/etc/caddy/Caddyfile:ro
+      - /data/agentic-search-engine/caddy/data:/data
+      - /data/agentic-search-engine/caddy/config:/config
+    networks:
+      - agentic
+
+networks:
+  agentic:
+    external: true
+    name: agentic-search-engine-network
